@@ -1,0 +1,12 @@
+*.zip
+data/
+web/public/data/
+node_modules/
+.venv/
+web/dist/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.superpowers/
+web/test-results/
+web/playwright-report/
