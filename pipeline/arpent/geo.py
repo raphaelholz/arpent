@@ -6,18 +6,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import shapely
-from pyproj import Transformer
 from scipy.spatial import cKDTree
 
 REFERENCE = Path(__file__).parent.parent / "reference"
 MODES = {"METRO", "RER", "TRAMWAY"}
 # Paris et une marge d'environ 1 km, pour les stations juste derrière le périphérique.
 BOX = (2.21, 48.805, 2.48, 48.912)
-_lambert = Transformer.from_crs(4326, 2154, always_xy=True)
 
 
 def to_metres(lon, lat) -> np.ndarray:
-    return np.column_stack(_lambert.transform(np.asarray(lon, float), np.asarray(lat, float)))
+    """Projection plane, précise à mieux que 1 % dans Paris et identique dans le navigateur."""
+    return np.column_stack([np.asarray(lon, float) * 73_000, np.asarray(lat, float) * 111_200])
 
 
 @lru_cache

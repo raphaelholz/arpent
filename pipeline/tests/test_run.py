@@ -1,6 +1,12 @@
+import json
+
+import numpy as np
+import pandas as pd
 import pytest
 
-from arpent.run import GateFailure, check_gates, publish
+from arpent.clean import round_position
+from arpent.run import GateFailure, build_site, check_gates, publish
+from arpent.sources import DvfRelease
 
 
 def meta(n=1000, err=0.10, baseline=0.13):
@@ -42,3 +48,50 @@ def test_publish_replaces_everything(tmp_path):
     (out / "perime.json").write_text("x")
     publish({"meta.json": meta(), "buildings/7510401.json": []}, out, previous=None)
     assert sorted(p.relative_to(out).as_posix() for p in out.rglob("*.json")) == ["buildings/7510401.json", "meta.json"]
+
+
+@pytest.fixture(scope="module")
+def site():
+    """Un petit marché inventé, mené jusqu'aux fichiers du site."""
+    rng = np.random.default_rng(3)
+    n = 6000
+    lon, lat = round_position(rng.uniform(2.352, 2.366, n), rng.uniform(48.852, 48.860, n))
+    surface = rng.uniform(15, 120, n).round()
+    month = rng.integers(0, 60, n)
+    ppm2 = 10000 * np.exp(rng.normal(0, 0.1, n)) * (1 + (lon - 2.359) * 20)
+    raw = pd.DataFrame({
+        "date": pd.Timestamp("2021-07-01") + pd.to_timedelta(month * 30, unit="D"), "month": month, "price": ppm2 * surface,
+        "surface": surface, "rooms": np.maximum(1, surface // 25).astype(int), "ppm2": ppm2, "parcel_id": "P1",
+        "street": "Rue de Rivoli", "lon": lon, "lat": lat,
+    })
+    buildings = pd.DataFrame({
+        "building_id": ["b1"], "parcel_ids": ["P1"], "lon": [2.36041], "lat": [48.8555], "year": [1900.0], "dpe": [np.nan],
+        "height": [18.0], "levels": [6.0], "dwellings": [10],
+    })
+    return build_site(raw, buildings, DvfRelease("https://x/20261021/dvf.csv.gz", "2026-10-21", 1), "2026-12-23", trees=20)
+
+
+def test_site_files(site):
+    assert {"meta.json", "quartiers.geojson", "sales.json", "model.json", "stations.json", "parity.json",
+            "buildings/7510402.json"} <= set(site)
+    json.dumps(site, allow_nan=False)
+
+
+def test_meta(site):
+    meta = site["meta.json"]
+    assert meta["lastMonth"] == 59 and meta["nSales"] == 6000 and meta["release"] == "https://x/20261021/dvf.csv.gz"
+    assert meta["features"] == sum(meta["groups"].values(), [])
+    assert set(meta["reference"]) == set(meta["features"])
+    assert (meta["metrics"]["test_from"], meta["metrics"]["test_to"]) == ("2026-01", "2026-06")
+    assert meta["index"][0] is None
+
+
+def test_parity_cases_are_estimated_at_last_month(site):
+    cases = site["parity.json"]
+    assert len(cases) == 200
+    assert set(cases[0]) == {"input", "ppm2", "low", "high"}
+    assert all(c["low"] <= c["ppm2"] <= c["high"] for c in cases)
+
+
+def test_unknown_building_values_are_null(site):
+    assert site["buildings/7510402.json"] == [[2.36041, 48.8555, 1900, None, 18, 6]]

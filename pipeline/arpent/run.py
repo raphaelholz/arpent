@@ -1,8 +1,23 @@
 """Chaîne complète : télécharger, trier, entraîner, contrôler, publier."""
+import argparse
 import json
 import shutil
+import sys
 import tempfile
+import urllib.request
+from datetime import date
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import model
+from .buildings import add_building, reference_buildings
+from .clean import clean_sales, read_raw
+from .export import compact_model, quartier_stats, sales_columns
+from .features import GROUPS, build_features, price_index
+from .geo import add_quartier, add_stations, quartiers, reference_stations
+from .sources import DvfRelease, download_paris, latest_dvf
 
 MAX_SALES_DROP = 0.20
 MAX_ERROR_RISE = 0.02
@@ -40,3 +55,114 @@ def publish(files: dict[str, object], out: Path, previous: dict | None) -> None:
         if out.exists():
             shutil.rmtree(out)
         shutil.move(fresh, out)
+
+
+INPUTS = ["lon", "lat", "surface", "rooms", "year", "dpe", "height", "levels"]
+PARITY_CASES = 200
+MAX_NEIGHBOUR_DISTANCE = 800  # au-delà, le site refuse d'estimer
+
+
+def _plain(value):
+    """Nombre JSON : entier si possible, `null` si inconnu."""
+    if pd.isna(value):
+        return None
+    return int(value) if float(value).is_integer() else float(value)
+
+
+def _month_label(month: int) -> str:
+    return f"{2021 + (month + 6) // 12}-{(month + 6) % 12 + 1:02d}"
+
+
+def assess(sales: pd.DataFrame, X: pd.DataFrame, trees: int):
+    """Règle la fourchette puis mesure l'erreur sur le dernier semestre, jamais vu à l'entraînement."""
+    parts = model.split(sales)
+    first = model.train(X.loc[parts.fit.index], parts.fit.ppm2, trees)
+    margin = model.calibrate(first, X.loc[parts.calib.index], parts.calib.ppm2)
+    known = parts.fit.index.append(parts.calib.index)
+    trio = model.train(X.loc[known], sales.ppm2[known], trees)
+    seen = X.loc[parts.test.index]
+    predicted = model.predict(trio, margin, seen)
+    metrics = model.evaluate(predicted, parts.test.ppm2, seen.quartier_ppm2)
+    metrics |= {"test_from": _month_label(parts.test.month.min()), "test_to": _month_label(parts.test.month.max())}
+    detail = parts.test.assign(estimate=predicted.ppm2, baseline=seen.quartier_ppm2)
+    return metrics, margin, detail
+
+
+def _parity(sales, trio, margin, last_month) -> list[dict]:
+    rng = np.random.default_rng(11)
+    cases = sales.sample(PARITY_CASES * 2, random_state=11, replace=len(sales) < PARITY_CASES * 2).reset_index(drop=True)
+    cases["surface"] = rng.uniform(9, 200, len(cases)).round(1)
+    cases["rooms"] = np.clip(cases.surface // rng.integers(12, 40, len(cases)), 1, 12).astype(int)
+    cases["month"] = last_month
+    X = build_features(cases, sales)
+    keep = X.index[X.near_dist <= MAX_NEIGHBOUR_DISTANCE][:PARITY_CASES]
+    out = model.predict(trio, margin, X.loc[keep])
+    return [{"input": {c: _plain(cases.at[i, c]) for c in INPUTS}, **{k: float(v) for k, v in out.loc[i].items()}} for i in keep]
+
+
+def _buildings_by_quartier(buildings: pd.DataFrame) -> dict[str, list]:
+    columns = ["lon", "lat", "year", "dpe", "height", "levels"]
+    return {
+        f"buildings/{code}.json": [[_plain(v) for v in row] for row in group[columns].to_numpy()]
+        for code, group in add_quartier(buildings).groupby("quartier")
+    }
+
+
+def build_site(clean: pd.DataFrame, buildings: pd.DataFrame, release: DvfRelease, checked_at: str,
+               trees: int = model.TREES, detail_to: list | None = None) -> dict[str, object]:
+    sales = add_building(add_stations(add_quartier(clean)), buildings)
+    X = build_features(sales, sales)
+    metrics, margin, detail = assess(sales, X, trees)
+    if detail_to is not None:
+        detail_to.append(detail)
+    final = model.train(X, sales.ppm2, trees)
+    last_month = int(sales.month.max())
+    stats = quartier_stats(sales, last_month)
+    zones = json.loads(json.dumps(quartiers()))
+    for feature in zones["features"]:
+        feature["properties"] |= stats.get(feature["properties"]["code"], {"ppm2": None, "n": 0, "change1y": None})
+    return {
+        "meta.json": {
+            "release": release.url, "lastSale": str(sales.date.max().date()), "lastMonth": last_month,
+            "checkedAt": checked_at, "nSales": len(sales), "metrics": metrics, "margin": margin,
+            "index": [None if np.isnan(v) else float(v) for v in price_index(sales)],
+            "features": list(X), "groups": GROUPS,
+            "reference": {c: float(v) for c, v in X[sales.month > last_month - 12].median().fillna(0).items()},
+        },
+        "quartiers.geojson": zones,
+        "sales.json": sales_columns(sales),
+        "model.json": {side: compact_model(getattr(final, side)) for side in ("mid", "low", "high")},
+        "stations.json": reference_stations()[["name", "lon", "lat"]].to_dict("records"),
+        "parity.json": _parity(sales, final, margin, last_month),
+        **_buildings_by_quartier(buildings),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Prépare les données et le modèle d'Arpent.")
+    parser.add_argument("--out", type=Path, default=Path("../web/public/data"))
+    parser.add_argument("--work", type=Path, default=Path("../data"))
+    parser.add_argument("--previous-meta", help="adresse du meta.json actuellement en ligne")
+    parser.add_argument("--raw", type=Path, help="fichier DVF de Paris déjà téléchargé")
+    args = parser.parse_args()
+    previous = None
+    if args.previous_meta:
+        with urllib.request.urlopen(args.previous_meta, timeout=60) as response:
+            previous = json.load(response)
+    release = latest_dvf()
+    raw = args.raw or download_paris(release, args.work)
+    details: list[pd.DataFrame] = []
+    files = build_site(clean_sales(read_raw(raw)), reference_buildings(), release, date.today().isoformat(), detail_to=details)
+    args.work.mkdir(parents=True, exist_ok=True)
+    details[0].to_pickle(args.work / "test-detail.pkl")
+    print(json.dumps(files["meta.json"]["metrics"], indent=2))
+    try:
+        publish(files, args.out, previous)
+    except GateFailure as failure:
+        print(f"Publication refusée :\n{failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
