@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arpent, maquette</title>
+<link rel="stylesheet" href="/web/node_modules/maplibre-gl/dist/maplibre-gl.css">
+<style>
+@font-face { font-family: Archivo; src: url(/web/node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root {
+  --paper: #f6f8f7; --surface: #fff; --ink: #12231c; --soft: #52635b; --line: #d3dcd7;
+  --green: #0b5a43; --green-dark: #084634; --mark: #d6156c;
+  --ease: cubic-bezier(.23, 1, .32, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { font: 400 16px/1.45 Archivo, system-ui, sans-serif; color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 400px 1fr; overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+
+.panel { background: var(--surface); height: 100vh; display: grid; grid-template-rows: auto 1fr auto; border-right: 1px solid var(--line); min-width: 0; }
+.head { padding: 20px 28px 0; border-bottom: 1px solid var(--line); }
+.brand { font-size: 27px; font-weight: 750; font-stretch: 125%; letter-spacing: -.02em; line-height: 1; }
+.tabs { display: flex; gap: 24px; margin-top: 14px; }
+.tabs button { background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; color: var(--soft); font-weight: 550; box-shadow: inset 0 0 0 var(--ink); }
+.tabs button[aria-selected=true] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+.body { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b9c6bf transparent; padding: 26px 28px 32px; }
+.foot { padding: 12px 28px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); }
+a { color: inherit; text-underline-offset: 3px; }
+
+h1 { font-size: 20px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
+h2 { font-size: 16px; font-weight: 650; margin: 30px 0 10px; }
+.big { font-size: 46px; font-weight: 700; font-stretch: 118%; letter-spacing: -.03em; line-height: 1.05; margin-top: 10px; }
+.big small { margin-left: 5px; font-size: 20px; font-weight: 500; letter-spacing: 0; font-stretch: 100%; }
+.lead { margin-top: 8px; color: var(--soft); }
+.lead b { color: var(--ink); font-weight: 600; }
+
+.chart { display: block; width: 100%; overflow: visible; }
+.chart text { font-size: 13px; fill: var(--soft); }
+.filters { display: grid; gap: 18px; }
+.filters label, .field label { display: block; font-weight: 550; font-size: 15px; margin-bottom: 7px; }
+.seg { display: flex; border: 1px solid #8a9992; border-radius: 4px; overflow: hidden; }
+.seg button { flex: 1; min-height: 44px; border: 0; background: none; border-left: 1px solid var(--line); cursor: pointer; font-size: 15px; }
+.seg button:first-child { border: 0; }
+.seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+
+.field input { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #8a9992; border-radius: 4px; background: #fff; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.place { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.link { background: none; border: 0; padding: 0; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; color: var(--green); font-weight: 550; }
+
+.rule { position: relative; height: 74px; margin-top: 24px; }
+.rule .axis { position: absolute; left: 0; right: 0; top: 37px; height: 1px; background: var(--ink); }
+.rule .span { position: absolute; top: 32px; height: 11px; border: 1.5px solid var(--ink); display: flex; background: #fff; }
+.rule .span i { flex: 1; } .rule .span i:nth-child(odd) { background: var(--ink); }
+.rule .pin { position: absolute; top: 5px; width: 3px; height: 40px; margin-left: -1.5px; background: var(--mark); box-shadow: 0 0 0 2px #fff; }
+.rule .pin::before { content: ""; position: absolute; left: 50%; top: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--mark); transform: translate(-50%, -30%); }
+.rule .end { position: absolute; top: 50px; transform: translateX(-50%); font-weight: 600; font-size: 15px; white-space: nowrap; }
+
+.parts { display: grid; grid-template-columns: auto 1fr auto; gap: 9px 14px; align-items: center; font-size: 15px; }
+.parts .bar { position: relative; height: 12px; background: linear-gradient(var(--ink), var(--ink)) 12% 0 / 1px 100% no-repeat; }
+.parts .bar i { position: absolute; left: 12%; top: 0; bottom: 0; background: var(--green); }
+.parts .bar.neg i { background: #fff; border: 1.5px solid var(--green); left: auto; right: 88%; }
+.parts span:nth-child(3n) { text-align: right; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+td, th { text-align: right; padding: 9px 0; border-top: 1px solid var(--line); font-weight: 400; }
+td:first-child, th:first-child { text-align: left; } th { color: var(--soft); font-size: 14px; border: 0; }
+.note { margin-top: 24px; padding: 14px 16px; background: var(--paper); font-size: 14px; color: var(--soft); }
+
+.stage { position: relative; height: 100vh; min-width: 0; }
+#map { position: absolute; inset: 0; background: #e9eeeb; }
+.search { position: absolute; left: 20px; top: 20px; width: min(360px, calc(100% - 40px)); }
+.search input { width: 100%; height: 48px; padding: 0 16px; background: #fff; border: 1px solid var(--ink); border-radius: 4px; }
+.search input::placeholder { color: var(--soft); }
+.legend { position: absolute; right: 20px; bottom: 34px; background: #fff; border: 1px solid var(--ink); padding: 12px 16px 10px; font-size: 13px; }
+.legend .scale { display: grid; grid-template-columns: repeat(6, 50px); border: 1.5px solid var(--ink); height: 13px; margin-top: 9px; }
+.legend .ticks { display: grid; grid-template-columns: repeat(6, 50px); margin-top: 4px; }
+.legend .ticks span { transform: translateX(50%); text-align: center; } .legend .ticks span:last-child { visibility: hidden; }
+.marker { width: 21px; height: 21px; border-radius: 50%; background: var(--mark); border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--mark); }
+@keyframes place { from { opacity: 0; translate: 0 -8px; } }
+.marker { animation: place 180ms var(--ease); }
+.result { transition: opacity 200ms var(--ease), transform 200ms var(--ease); }
+@starting-style { .result { opacity: 0; transform: translateY(6px); } }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; padding: 8px 12px; font-size: 14px; border-radius: 4px; translate: 14px 14px; z-index: 2; white-space: nowrap; }
+.tip b { display: block; font-size: 16px; }
+[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; overflow: auto; }
+  .stage { order: -1; height: 46vh; } .panel { height: auto; border: 0; border-top: 1px solid var(--ink); display: block; }
+  .head, .body, .foot { padding-left: 20px; padding-right: 20px; }
+  .search { left: 12px; top: 12px; width: calc(100% - 24px); }
+  .legend { right: 12px; left: 12px; bottom: 12px; padding: 8px 12px; } .legend .maplibregl-ctrl { display: none; }
+  .legend .scale, .legend .ticks { grid-template-columns: repeat(6, 1fr); }
+  .market .maplibregl-ctrl-bottom-left { bottom: 84px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+<script type="importmap">{ "imports": { "maplibre-gl": "/web/node_modules/maplibre-gl/dist/maplibre-gl.mjs" } }</script>
+</head>
+<body>
+<aside class="panel">
+  <header class="head">
+    <div class="brand">Arpent</div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-view="market">Marché</button>
+      <button role="tab" data-view="estimate">Estimer un bien</button>
+      <button role="tab" disabled>Méthode</button>
+    </div>
+  </header>
+  <main class="body">
+    <section id="market">
+      <h1>Prix médian d'un appartement à Paris</h1>
+      <p class="big num" id="paris"></p>
+      <p class="lead" id="parisline"></p>
+      <h2>Prix au m² depuis juillet 2021</h2>
+      <svg class="chart" id="chart" viewBox="0 0 344 150" role="img" aria-label="Le prix médian passe de 11 000 € par m² en 2021 à environ 9 860 € en 2026"></svg>
+      <h2>Affiner</h2>
+      <div class="filters">
+        <div><label>Période</label><div class="seg"><button aria-pressed="true">1 an</button><button aria-pressed="false">2 ans</button><button aria-pressed="false">5 ans</button></div></div>
+        <div><label>Pièces</label><div class="seg"><button aria-pressed="false">1</button><button aria-pressed="false">2</button><button aria-pressed="false">3</button><button aria-pressed="false">4</button><button aria-pressed="false">5 et +</button></div></div>
+        <div><label>Surface</label><div class="seg"><button aria-pressed="false">&lt; 30 m²</button><button aria-pressed="false">30 à 60</button><button aria-pressed="false">60 à 100</button><button aria-pressed="false">100 et +</button></div></div>
+      </div>
+      <button class="link" style="margin-top:14px">Voir les 80 quartiers en tableau</button>
+    </section>
+    <section id="estimate" hidden>
+      <div class="place"><div><h1>Rue des Martyrs, 9e</h1><span class="soft small">Quartier Saint-Georges</span></div><button class="link">Déplacer</button></div>
+      <div class="row">
+        <div class="field"><label for="s">Surface en m²</label><input id="s" value="42,5" inputmode="decimal"></div>
+        <div class="field"><label for="p">Pièces</label><input id="p" value="2" inputmode="numeric"></div>
+        <div class="field"><label for="y">Immeuble construit en</label><input id="y" value="1900" inputmode="numeric"></div>
+        <div class="field"><label for="d">DPE</label><input id="d" value="D"></div>
+      </div>
+      <div class="result">
+        <h2 style="margin-bottom:0">Prix estimé</h2>
+        <p class="big num" id="price"></p>
+        <p class="lead num" id="priceline"></p>
+        <div class="rule num" id="rule"></div>
+        <p class="small soft">Huit ventes sur dix tombent dans cette fourchette.</p>
+        <h2>Ce qui fait le prix</h2>
+        <p class="small soft" id="partsline" style="margin-bottom:12px"></p>
+        <div class="parts num" id="parts"></div>
+        <h2>Vendus à côté</h2>
+        <table class="num" id="sold"></table>
+        <div class="field" style="margin-top:24px"><label for="a">Prix demandé, si vous en avez un</label><input id="a" placeholder="Par exemple 480 000 €"></div>
+        <p class="note">Estimation statistique indicative, pas une expertise. L'étage, l'état, l'ascenseur et la vue ne sont pas dans les données officielles.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">Ventes officielles jusqu'au 30 juin 2026.<br>Réalisé par Raphaël Holz.</footer>
+</aside>
+<div class="stage">
+  <div id="map"></div><div class="tip num" id="tip" hidden></div>
+  <div class="search"><input aria-label="Chercher une adresse à Paris" placeholder="Chercher une adresse à Paris"></div>
+  <div class="legend" id="legend"><b>Prix médian au m²</b>, sur 1 an<div class="scale" id="scale"></div><div class="ticks num" id="ticks"></div></div>
+</div>
+<script type="module">
+import * as maplibre from "maplibre-gl";
+const $ = id => document.getElementById(id);
+const nf = (v, d = 0) => v.toLocaleString("fr-FR", { maximumFractionDigits: d });
+const euro = v => nf(v) + " €";
+const k = v => nf(Math.round(v / 1000) * 1000) + " €";
+const RAMP = ["#dcebdd", "#b1d4b9", "#7fb897", "#4b9774", "#1e7355", "#063f2f"], BREAKS = [8500, 9500, 10500, 12000, 14000];
+const [data, zones] = await Promise.all(["src/data.json", "/web/public/data/quartiers.geojson"].map(u => fetch(u).then(r => r.json())));
+const { paris, series, example: { e, input } } = data;
+
+$("paris").innerHTML = `${euro(paris.ppm2)}<small>/m²</small>`;
+$("parisline").innerHTML = `<b>+ ${nf(paris.change1y * 100, 1)} %</b> en un an, sur ${nf(paris.n)} ventes`;
+$("scale").innerHTML = RAMP.map(c => `<i style="background:${c}"></i>`).join("");
+$("ticks").innerHTML = [...BREAKS.map(b => `<span>${nf(b)}</span>`), "<span>.</span>"].join("");
+
+{ // Courbe
+  const lo = 9000, hi = 11500, L = 0, R = 292, T = 8, B = 122;
+  const x = i => L + i / (series.length - 1) * (R - L), y = v => B - (v - lo) / (hi - lo) * (B - T);
+  const pts = series.map((s, i) => [x(i), y(s.ppm2)]);
+  $("chart").innerHTML = [9000, 10000, 11000].map(v => `<line x1="0" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="#d3dcd7"/><text x="${R + 8}" y="${y(v) + 4}">${nf(v)} €</text>`).join("")
+    + `<path d="M${pts.map(p => p.map(n => n.toFixed(1)).join(" ")).join("L")}" fill="none" stroke="#0b5a43" stroke-width="2.5" stroke-linejoin="round"/>`
+    + `<circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4.5" fill="#0b5a43" stroke="#fff" stroke-width="2"/>`
+    + [[2, "2022"], [6, "2023"], [10, "2024"], [14, "2025"], [18, "2026"]].map(([i, t]) => `<text x="${x(i)}" y="144" text-anchor="middle">${t}</text>`).join("");
+}
+{ // Estimation
+  $("price").textContent = k(e.price);
+  $("priceline").innerHTML = `soit <b>${euro(e.ppm2)}/m²</b>, aux prix de juin 2026`;
+  const lo = e.low * .86, hi = e.high * 1.09, pos = v => (v - lo) / (hi - lo) * 100;
+  $("rule").innerHTML = `<div class="axis"></div><div class="span" style="left:${pos(e.low)}%;right:${100 - pos(e.high)}%">${"<i></i>".repeat(7)}</div>
+    <div class="pin" style="left:${pos(e.price)}%"></div><span class="end" style="left:${pos(e.low)}%">${k(e.low)}</span><span class="end" style="left:${pos(e.high)}%">${k(e.high)}</span>`;
+  $("partsline").textContent = `On part de ${euro(e.reference)}/m², le prix d'un appartement parisien typique.`;
+  const names = { emplacement: "Emplacement", taille: "Taille", immeuble: "Immeuble", periode: "Période" };
+  const max = Math.max(...Object.values(e.contributions).map(Math.abs));
+  $("parts").innerHTML = Object.entries(e.contributions).map(([g, v]) => `<span>${names[g]}</span><div class="bar ${v < 0 ? "neg" : ""}"><i style="width:${Math.max(1, Math.abs(v) / max * 86)}%"></i></div><span>${v < 0 ? "−" : "+"} ${nf(Math.abs(v))} €/m²</span>`).join("");
+  const mois = m => new Date(2021, 6 + m).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+  $("sold").innerHTML = `<tr><th>Rue</th><th>Taille</th><th>Date</th><th>Prix</th></tr>` + e.comparables.slice(0, 5).map(c => `<tr><td>${c.street}</td><td>${nf(c.surface)} m²</td><td>${mois(c.month)}</td><td>${euro(c.price)}</td></tr>`).join("");
+}
+
+const style = await fetch("https://tiles.openfreemap.org/styles/positron").then(r => r.json());
+for (const l of style.layers) {
+  if (l.id === "background") l.paint = { "background-color": "#eef2f0" };
+  if (l.id === "water") l.paint = { "fill-color": "#c9dbe0" };
+  if (l.id === "park" || l.id === "landcover_wood") l.paint = { "fill-color": "#e0e9e2" };
+}
+style.layers = style.layers.filter(l => !/^(label_|boundary|airport|highway-shield|road_shield)/.test(l.id) || /label_other/.test(l.id) === false && /label_town/.test(l.id));
+const map = new maplibre.Map({ container: "map", style, center: [2.3425, 48.8605], zoom: innerWidth < 760 ? 10.4 : 12.1, attributionControl: false, dragRotate: false });
+map.addControl(new maplibre.AttributionControl({ compact: true }), "bottom-left");
+window.map = map;
+let marker, ready = false;
+map.once("style.load", () => {
+  const firstLine = style.layers.find(l => l.id === "highway_path").id;
+  map.addSource("zones", { type: "geojson", data: zones });
+  map.addSource("sold", { type: "geojson", data: { type: "FeatureCollection", features: e.comparables.map(c => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })) } });
+  map.addLayer({ id: "fill", type: "fill", source: "zones", paint: { "fill-opacity": .86, "fill-color": ["step", ["get", "ppm2"], RAMP[0], ...BREAKS.flatMap((b, i) => [b, RAMP[i + 1]])] } }, "waterway_line_label");
+  map.addLayer({ id: "edge", type: "line", source: "zones", paint: { "line-color": "#fff", "line-width": 1.4 } }, "waterway_line_label");
+  map.addLayer({ id: "sold", type: "circle", source: "sold", paint: { "circle-radius": 6, "circle-color": "#12231c", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+  // La Seine reste visible par-dessus les aplats.
+  map.addLayer({ id: "seine", type: "fill", source: "openmaptiles", "source-layer": "water", paint: { "fill-color": "#c9dbe0" } }, "edge");
+  map.on("mousemove", "fill", ({ features: [f], point }) => {
+    const { name, arr, ppm2, n } = f.properties;
+    $("tip").hidden = false;
+    $("tip").innerHTML = `${name}, ${arr}<sup>${arr === 1 ? "er" : "e"}</sup><b>${euro(ppm2)}/m²</b>${nf(n)} ventes`;
+    $("tip").style.left = Math.min(point.x, innerWidth - (innerWidth > 760 ? 620 : 200)) + "px"; $("tip").style.top = point.y + "px";
+  });
+  map.on("mouseleave", "fill", () => { $("tip").hidden = true; });
+  ready = true;
+  show(location.hash === "#estimer" ? "estimate" : "market");
+});
+function show(view) {
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-selected", b.dataset.view === view);
+  const m = view === "market";
+  document.body.className = view;
+  $("market").hidden = !m; $("estimate").hidden = m; $("legend").hidden = !m;
+  $("tip").hidden = true;
+  if (!ready) return;
+  for (const l of ["fill", "edge"]) map.setLayoutProperty(l, "visibility", m ? "visible" : "none");
+  map.setLayoutProperty("sold", "visibility", m ? "none" : "visible");
+  marker?.remove();
+  if (!m) marker = new maplibre.Marker({ element: Object.assign(document.createElement("div"), { innerHTML: '<div class="marker"></div>' }) }).setLngLat([input.lon, input.lat]).addTo(map);
+  if (m) map.fitBounds([[2.2515, 48.8156], [2.4220, 48.9022]], { duration: 0, padding: innerWidth < 760 ? { top: 62, bottom: 84, left: 8, right: 8 } : 24 });
+  else map.jumpTo({ center: [input.lon, input.lat], zoom: 16.4 });
+}
+show(location.hash === "#estimer" ? "estimate" : "market");
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { history.replaceState(0, "", b.dataset.view === "market" ? "#marche" : "#estimer"); show(b.dataset.view); };
+</script>
+</body>
+</html>
