@@ -4,6 +4,7 @@ import json
 import shutil
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -38,6 +39,23 @@ def check_gates(new: dict, previous: dict | None) -> list[str]:
         if round(error - previous["metrics"]["median_ape"], 6) > MAX_ERROR_RISE:
             problems.append(f"L'erreur passe de {previous['metrics']['median_ape']:.1%} à {error:.1%}.")
     return problems
+
+
+def previous_meta(url: str | None) -> dict | None:
+    """Ce qui est en ligne, ou `None` si le site n'existe pas encore. Toute autre panne arrête la mise à jour."""
+    if not url:
+        return None
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+def is_new(release: DvfRelease, previous: dict | None) -> bool:
+    return previous is None or previous["release"] != release.url
 
 
 def publish(files: dict[str, object], out: Path, previous: dict | None) -> None:
@@ -144,12 +162,16 @@ def main() -> int:
     parser.add_argument("--work", type=Path, default=Path("../data"))
     parser.add_argument("--previous-meta", help="adresse du meta.json actuellement en ligne")
     parser.add_argument("--raw", type=Path, help="fichier DVF de Paris déjà téléchargé")
+    parser.add_argument("--check", type=Path, metavar="STATUT", help="dit seulement si une livraison est nouvelle, et l'écrit dans ce fichier")
     args = parser.parse_args()
-    previous = None
-    if args.previous_meta:
-        with urllib.request.urlopen(args.previous_meta, timeout=60) as response:
-            previous = json.load(response)
-    release = latest_dvf()
+    previous, release = previous_meta(args.previous_meta), latest_dvf()
+    if args.check:
+        new = is_new(release, previous)
+        args.check.parent.mkdir(parents=True, exist_ok=True)
+        status = {"checkedAt": date.today().isoformat(), "latestRelease": release.url, "newRelease": new}
+        args.check.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
+        print(f"new={str(new).lower()}")
+        return 0
     raw = args.raw or download_paris(release, args.work)
     details: list[pd.DataFrame] = []
     files = build_site(clean_sales(read_raw(raw)), reference_buildings(), release, date.today().isoformat(), detail_to=details)

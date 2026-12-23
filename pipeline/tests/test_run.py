@@ -1,11 +1,14 @@
+import io
 import json
+import urllib.error
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from arpent.clean import round_position
-from arpent.run import GateFailure, build_site, check_gates, publish
+from arpent import run
+from arpent.run import GateFailure, build_site, check_gates, is_new, previous_meta, publish
 from arpent.sources import DvfRelease
 
 
@@ -30,6 +33,37 @@ def test_gate_error_rise_over_2_points():
 @pytest.mark.parametrize("err", [0.13, 0.14])
 def test_gate_model_must_beat_baseline(err):
     assert check_gates(meta(err=err, baseline=0.13), None)
+
+
+def test_release_already_online_is_not_new():
+    release = DvfRelease("https://x/20261021/dvf.csv.gz", "2026-10-21", 1)
+    assert is_new(release, None)
+    assert is_new(release, {"release": "https://x/20260420/dvf.csv.gz"})
+    assert not is_new(release, {"release": release.url})
+
+
+def _answer(monkeypatch, result):
+    def urlopen(url, timeout):
+        if isinstance(result, Exception):
+            raise result
+        return io.BytesIO(result)
+    monkeypatch.setattr(run.urllib.request, "urlopen", urlopen)
+
+
+def test_missing_site_means_first_publication(monkeypatch):
+    _answer(monkeypatch, urllib.error.HTTPError("u", 404, "absent", {}, None))
+    assert previous_meta("https://site/data/meta.json") is None
+    assert previous_meta(None) is None
+
+
+def test_site_in_trouble_is_not_a_first_publication(monkeypatch):
+    # Sinon les garde-fous seraient sautés au moment où l'on en a besoin.
+    _answer(monkeypatch, urllib.error.HTTPError("u", 503, "panne", {}, None))
+    with pytest.raises(urllib.error.HTTPError):
+        previous_meta("https://site/data/meta.json")
+    _answer(monkeypatch, b"<!doctype html>")
+    with pytest.raises(ValueError):
+        previous_meta("https://site/data/meta.json")
 
 
 def test_failed_gate_leaves_published_files_untouched(tmp_path):
