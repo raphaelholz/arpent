@@ -10,3 +10,4 @@ __pycache__/
 .superpowers/
 web/test-results/
 web/playwright-report/
+docs/maquette/src/data.json
