@@ -13,6 +13,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .num { font-variant-numeric: tabular-nums; }
 .soft { color: var(--soft); }
 .small { font-size: 14px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Le panneau et la carte sont deux colonnes ; .panel s'efface pour que le pied de page reste à la racine. */
 .app { display: grid; height: 100%; grid-template: auto minmax(0, 1fr) auto / 400px minmax(0, 1fr); }
@@ -120,8 +121,7 @@ th[aria-sort=descending] button::after { content: " ↓" / ""; }
 .legend .missing i { width: 24px; height: 13px; border: 1px solid var(--ink); background: repeating-linear-gradient(135deg, #fff 0 4px, var(--soft) 4px 5px); }
 .marker { width: 21px; height: 21px; border: 3px solid #fff; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 1.5px var(--mark); animation: place 180ms var(--ease); }
 @keyframes place { from { opacity: 0; transform: translateY(-8px); } }
-.tip { position: absolute; z-index: 2; padding: 8px 12px; border-radius: 4px; background: var(--ink); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; translate: 14px 14px; }
-.tip.flip { translate: calc(-100% - 14px) 14px; }
+.tip { position: absolute; left: 0; top: 0; z-index: 2; padding: 8px 12px; border-radius: 4px; background: var(--ink); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
 .tip b { display: block; font-size: 16px; }
 
 .app.methode { grid-template-columns: minmax(0, 1fr); }

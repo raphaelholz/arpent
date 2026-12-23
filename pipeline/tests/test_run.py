@@ -50,17 +50,15 @@ def _answer(monkeypatch, result):
     monkeypatch.setattr(run.urllib.request, "urlopen", urlopen)
 
 
-def test_missing_site_means_first_publication(monkeypatch):
-    _answer(monkeypatch, urllib.error.HTTPError("u", 404, "absent", {}, None))
-    assert previous_meta("https://site/data/meta.json") is None
-    assert previous_meta(None) is None
-
-
-def test_site_in_trouble_is_not_a_first_publication(monkeypatch):
-    # Sinon les garde-fous seraient sautés au moment où l'on en a besoin.
-    _answer(monkeypatch, urllib.error.HTTPError("u", 503, "panne", {}, None))
+@pytest.mark.parametrize("code", [404, 503])
+def test_unreachable_site_is_never_a_first_publication(monkeypatch, code):
+    # Sinon une adresse mal saisie couperait les garde-fous sans prévenir.
+    _answer(monkeypatch, urllib.error.HTTPError("u", code, "panne", {}, None))
     with pytest.raises(urllib.error.HTTPError):
         previous_meta("https://site/data/meta.json")
+
+
+def test_page_instead_of_data_stops_everything(monkeypatch):
     _answer(monkeypatch, b"<!doctype html>")
     with pytest.raises(ValueError):
         previous_meta("https://site/data/meta.json")

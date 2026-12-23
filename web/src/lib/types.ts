@@ -24,6 +24,8 @@ export interface SalesFile {
 
 /** Ventes prêtes à l'emploi : cellule de grille, prix au m² et quartier déjà calculés. */
 export interface Sales {
+  /** Premier mois où une vente est connue. */
+  first: number;
   size: number; month: Uint8Array; surface: Float64Array; rooms: Uint8Array; price: Float64Array; ppm2: Float64Array;
   cx: Int32Array; cy: Int32Array; quartier: Int16Array; codes: string[]; street: Uint16Array; streets: string[];
 }

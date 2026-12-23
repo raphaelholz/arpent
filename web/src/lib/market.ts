@@ -16,7 +16,7 @@ export function prepareSales(file: SalesFile, quartiers: Quartiers): Sales {
   const find = quartierFinder(quartiers);
   const cells = new Map<number, number>();
   const sales: Sales = {
-    size, month: Uint8Array.from(file.month), surface: Float64Array.from(file.surface), rooms: Uint8Array.from(file.rooms),
+    first: file.month.reduce((a, b) => Math.min(a, b), Infinity), size, month: Uint8Array.from(file.month), surface: Float64Array.from(file.surface), rooms: Uint8Array.from(file.rooms),
     price: Float64Array.from(file.price), ppm2: new Float64Array(size), cx: new Int32Array(size), cy: new Int32Array(size),
     quartier: new Int16Array(size), codes: quartiers.features.map(f => f.properties.code),
     street: Uint16Array.from(file.street), streets: file.streets,

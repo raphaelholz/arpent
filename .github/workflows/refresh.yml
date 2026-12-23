@@ -9,6 +9,10 @@ on:
         description: Republier même sans nouvelle livraison (par exemple après un changement du code)
         type: boolean
         default: false
+      first_publication:
+        description: Première mise en ligne, sans version précédente à comparer
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -19,11 +23,13 @@ concurrency:
 
 jobs:
   refresh:
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # Vide avant la première publication. Ensuite, par exemple https://arpent.pages.dev
+      # Par exemple https://arpent.pages.dev, sans barre finale.
       SITE_URL: ${{ vars.SITE_URL }}
+      FIRST: ${{ inputs.first_publication }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -33,7 +39,13 @@ jobs:
       - name: Chercher une nouvelle livraison
         id: check
         working-directory: pipeline
-        run: python -m arpent.run --check ../status/last-check.json ${SITE_URL:+--previous-meta "$SITE_URL/data/meta.json"} >> "$GITHUB_OUTPUT"
+        run: |
+          # Une adresse absente arrête tout : sinon les comparaisons avec la version en ligne seraient sautées.
+          if [ "$FIRST" != "true" ]; then
+            echo "PREVIOUS=--previous-meta ${SITE_URL:?la variable SITE_URL manque dans les réglages du dépôt}/data/meta.json" >> "$GITHUB_ENV"
+            PREVIOUS="--previous-meta $SITE_URL/data/meta.json"
+          fi
+          python -m arpent.run --check ../status/last-check.json ${PREVIOUS:-} >> "$GITHUB_OUTPUT"
 
       # Enregistré avant la suite : la trace existe même si la publication échoue,
       # et GitHub ne suspend pas la tâche d'un dépôt sans activité.
@@ -49,7 +61,7 @@ jobs:
         working-directory: pipeline
         run: |
           python -m pytest -q
-          python -m arpent.run ${SITE_URL:+--previous-meta "$SITE_URL/data/meta.json"}
+          python -m arpent.run ${PREVIOUS:-}
 
       - uses: actions/setup-node@v7
         if: steps.check.outputs.new == 'true' || inputs.force

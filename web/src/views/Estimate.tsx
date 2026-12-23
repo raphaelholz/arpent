@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { findBuilding, type Building } from "../lib/building";
-import { loadBuildings, loadModel, type Core } from "../lib/data";
+import { loadModel, type Core } from "../lib/data";
 import { askingGap, createContext, estimate, type Comparable } from "../lib/estimate";
 import { euros, monthName, ordinal, percent, thousands } from "../lib/format";
 import { parsePrice, parseRooms, parseSurface, validate } from "../lib/input";
@@ -8,6 +7,7 @@ import type { Model, Sales, Station } from "../lib/types";
 import { Comparables } from "../ui/Comparables";
 import { Contributions } from "../ui/Contributions";
 import { RangeBar } from "../ui/RangeBar";
+import type { Site } from "./useBuilding";
 
 export interface Place { lon: number; lat: number; label: string | null; zone: number }
 export interface Form { surface: string; rooms: string; year: string; dpe: string; asking: string }
@@ -33,16 +33,16 @@ function Field({ label, value, onChange, error, focus, onBlur, placeholder, deci
 }
 
 interface Props {
-  core: Core; sales: Sales | null; place: Place | null; outside: boolean;
+  core: Core; sales: Sales | null; place: Place | null; site: Site | null; outside: boolean;
   form: Form; onForm: (change: Partial<Form>) => void; onComparables: (list: Comparable[]) => void; onForget: () => void;
 }
 
-export function Estimate({ core: { meta, quartiers }, sales, place, outside, form, onForm, onComparables, onForget }: Props) {
+export function Estimate({ core: { meta, quartiers }, sales, place, site, outside, form, onForm, onComparables, onForget }: Props) {
   const [parts, setParts] = useState<{ model: Model; stations: Station[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [building, setBuilding] = useState<Building | null | "loading">("loading");
-  const [left, setLeft] = useState<{ surface?: boolean; rooms?: boolean; year?: boolean }>({});
+  const [left, setLeft] = useState<{ surface?: boolean; rooms?: boolean; year?: boolean; asking?: boolean }>({});
+  const [answered, setAnswered] = useState(false);
   const yearLimit = Number(meta.lastSale.slice(0, 4)) + 1;
   const hasBuilding = (meta.groups.immeuble ?? []).length > 0;
 
@@ -53,21 +53,7 @@ export function Estimate({ core: { meta, quartiers }, sales, place, outside, for
     return () => { live = false; };
   }, [attempt]);
 
-  const lon = place?.lon, lat = place?.lat, zone = place ? quartiers.features[place.zone].properties : null, code = zone?.code;
-  useEffect(() => {
-    if (lon === undefined || lat === undefined || !code) return;
-    let live = true;
-    const settle = (b: Building | null) => {
-      if (!live) return;
-      setBuilding(b);
-      onForm({ year: b?.year ? String(b.year) : "", dpe: b?.dpe ? String(b.dpe) : "" });
-    };
-    setBuilding("loading");
-    if (!hasBuilding) settle(null);
-    else loadBuildings(code).then(list => settle(findBuilding(lon, lat, list)), () => settle(null));
-    return () => { live = false; };
-  }, [lon, lat, code, hasBuilding, onForm]);
-
+  const lon = place?.lon, lat = place?.lat, zone = place ? quartiers.features[place.zone].properties : null;
   const surface = parseSurface(form.surface), rooms = parseRooms(form.rooms), year = parseRooms(form.year);
   const errors: { surface?: string; rooms?: string; year?: string } = validate(surface, rooms);
   if (form.year.trim() && (year === null || year < YEAR_MIN || year > yearLimit)) errors.year = `Indiquez une année, par exemple 1900, ou laissez vide.`;
@@ -75,14 +61,15 @@ export function Estimate({ core: { meta, quartiers }, sales, place, outside, for
 
   const context = useMemo(() => (parts && sales ? createContext({ meta, quartiers, sales, ...parts }) : null), [parts, sales, meta, quartiers]);
   const result = useMemo(() => {
-    if (!context || lon === undefined || lat === undefined || !valid || building === "loading") return null;
+    if (!context || lon === undefined || lat === undefined || !valid || !site?.built) return null;
     return estimate({
       lon, lat, surface: surface!, rooms: rooms!, year, dpe: form.dpe ? Number(form.dpe) : null,
-      height: building?.height ?? null, levels: building?.levels ?? null,
+      height: site.building?.height ?? null, levels: site.building?.levels ?? null,
     }, context);
-  }, [context, lon, lat, valid, building, surface, rooms, year, form.dpe]);
+  }, [context, lon, lat, valid, site, surface, rooms, year, form.dpe]);
   const found = result && !("error" in result) ? result : null;
 
+  useEffect(() => { if (found) setAnswered(true); }, [found]);
   useEffect(() => {
     onComparables(found?.comparables ?? []);
     return () => onComparables([]);
@@ -100,9 +87,12 @@ export function Estimate({ core: { meta, quartiers }, sales, place, outside, for
   }
 
   const asking = parsePrice(form.asking), gap = found && asking && asking > 0 ? askingGap(asking, found) : null;
+  const askingError = left.asking && form.asking.trim() && !(asking && asking > 0) ? "Indiquez un montant en euros, par exemple 480 000." : undefined;
+  // Un champ vide n'est signalé que s'il est devenu le seul obstacle au prix.
+  const missing = answered || (form.surface.trim() !== "") !== (form.rooms.trim() !== "");
   const field = (name: "surface" | "rooms" | "year") => ({
     value: form[name], onChange: (v: string) => onForm({ [name]: v }), onBlur: () => setLeft(l => ({ ...l, [name]: true })),
-    error: left[name] && form[name].trim() ? errors[name] : undefined,
+    error: left[name] && (form[name].trim() || missing) ? errors[name] : undefined,
   });
   let status: ReactNode = null;
   if (failed) status = <p className="warning" role="alert">Le modèle n'a pas pu être chargé. <button className="link" onClick={() => setAttempt(attempt + 1)}>Réessayer</button></p>;
@@ -110,7 +100,8 @@ export function Estimate({ core: { meta, quartiers }, sales, place, outside, for
     status = <p className="warning" role="alert">{result.error === "trop-isole"
       ? "Trop peu de ventes autour de ce point pour l'estimer. Placez le repère sur l'immeuble."
       : "Ce point est hors de Paris. Arpent ne couvre que les 20 arrondissements."}</p>;
-  } else if (valid && !found) status = <p className="lead" role="status">Calcul en cours</p>;
+  } else if (site && !site.built) status = <p className="warning" role="alert">Aucun immeuble d'habitation à cet endroit. Placez le repère sur un immeuble.</p>;
+  else if (valid && !found) status = <p className="lead" role="status">Calcul en cours</p>;
 
   return (
     <>
@@ -136,10 +127,11 @@ export function Estimate({ core: { meta, quartiers }, sales, place, outside, for
           </div>
         )}
       </div>
-      {hasBuilding && building !== "loading" && building && (building.year || building.dpe) && (
+      {hasBuilding && site?.building && (site.building.year || site.building.dpe) && (
         <p className="soft small after">Année et DPE de l'immeuble le plus proche, d'après la base nationale des bâtiments. Corrigez-les si besoin.</p>
       )}
       {status}
+      <p className="unseen" role="status">{found && `Prix estimé : ${thousands(found.price)}, entre ${thousands(found.low)} et ${thousands(found.high)}.`}</p>
       {found && (
         <div className="result">
           <h2>Prix estimé</h2>
@@ -149,7 +141,8 @@ export function Estimate({ core: { meta, quartiers }, sales, place, outside, for
           <p className="small soft">Sur les ventes de test, {percent(meta.metrics.coverage)} des prix réels tombaient dans la fourchette.</p>
 
           <div className="field asking-field">
-            <Field label="Prix demandé, si vous en avez un" placeholder="Par exemple 480 000 €" value={form.asking} onChange={v => onForm({ asking: v })} />
+            <Field label="Prix demandé, si vous en avez un" placeholder="Par exemple 480 000 €" value={form.asking} onChange={v => onForm({ asking: v })}
+              error={askingError} onBlur={() => setLeft(l => ({ ...l, asking: true }))} />
           </div>
           {gap && (
             <p className="gap num" data-testid="gap" role="status">

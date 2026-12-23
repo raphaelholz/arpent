@@ -3,6 +3,7 @@ import { loadCore, loadSales, type Core } from "./lib/data";
 import type { Comparable } from "./lib/estimate";
 import { longDate } from "./lib/format";
 import { addressAt } from "./lib/geocode";
+import type { Building } from "./lib/building";
 import { quartierFinder } from "./lib/geo";
 import { byQuartier, type Filters } from "./lib/market";
 import type { Sales } from "./lib/types";
@@ -13,6 +14,7 @@ import { Legend } from "./ui/Legend";
 import { EMPTY_FORM, Estimate, type Form, type Place } from "./views/Estimate";
 import { Market } from "./views/Market";
 import { Method } from "./views/Method";
+import { useBuilding } from "./views/useBuilding";
 
 const VIEWS = { "#marche": "Marché", "#estimer": "Estimer un bien", "#methode": "Méthode" } as const;
 type View = keyof typeof VIEWS;
@@ -60,7 +62,7 @@ export function App() {
           </main>
         )}
         <footer className="foot">
-          {core && <>Ventes officielles jusqu'au {longDate(core.meta.lastSale)}.<br />Données vérifiées le {longDate(core.meta.checkedAt)}.<br /></>}
+          {core && <>Ventes officielles jusqu'au {longDate(core.meta.lastSale)}.<br />Données préparées le {longDate(core.meta.checkedAt)}.<br /></>}
           Réalisé par Raphaël Holz.
         </footer>
       </div>
@@ -83,26 +85,33 @@ function Views({ core, sales, view, failed, onRetry }: { core: Core; sales: Sale
   const zoneOf = useMemo(() => quartierFinder(quartiers), [quartiers]);
   const changeForm = useCallback((change: Partial<Form>) => setForm(f => ({ ...f, ...change })), []);
 
+  const prefill = useCallback((b: Building | null) =>
+    changeForm({ year: b?.year ? String(b.year) : "", dpe: b?.dpe ? String(b.dpe) : "" }), [changeForm]);
+  // Gardé ici plutôt que dans Estimate : changer de rubrique ne doit pas effacer les corrections du visiteur.
+  const site = useBuilding(place, quartiers, zoneOf, prefill);
+
   const shown = useMemo(() => {
     if (!sales) return quartiers;
     const stats = byQuartier(sales, filters);
     return { ...quartiers, features: quartiers.features.map(f => ({ ...f, properties: { ...f.properties, ...stats.get(f.properties.code) } })) };
   }, [quartiers, sales, filters]);
 
-  const locate = (lon: number, lat: number, label: string | null) => {
+  const locate = (lon: number, lat: number, label: string | null): boolean => {
     const zone = zoneOf(lon, lat);
     setOutside(zone < 0);
-    if (zone < 0) return;
+    if (zone < 0) return false;
     setPlace({ lon, lat, label, zone });
     setChosen(quartiers.features[zone].properties.code);
     if (label === null) addressAt(lon, lat).then(found => {
       if (found) setPlace(p => (p && p.lon === lon && p.lat === lat ? { ...p, label: found } : p));
     });
+    return true;
   };
   const pick = (lon: number, lat: number) => {
     if (view === "#estimer") return locate(lon, lat, null);
     const zone = zoneOf(lon, lat);
     if (zone >= 0) setChosen(quartiers.features[zone].properties.code);
+    return zone >= 0;
   };
 
   const months = filters.to - filters.from + 1;
@@ -114,7 +123,7 @@ function Views({ core, sales, view, failed, onRetry }: { core: Core; sales: Sale
         {failed && <Failure onRetry={onRetry} />}
         {view === "#marche" && <Market quartiers={shown} sales={sales} filters={filters} onFilters={setFilters} chosen={chosen} onChoose={setChosen} placed={place !== null} />}
         {view === "#estimer" && (
-          <Estimate core={core} sales={sales} place={place} outside={outside} form={form} onForm={changeForm} onComparables={setComparables}
+          <Estimate core={core} sales={sales} place={place} site={site} outside={outside} form={form} onForm={changeForm} onComparables={setComparables}
             onForget={() => { setPlace(null); setOutside(false); document.querySelector<HTMLInputElement>(".search input")?.focus(); }} />
         )}
         {view === "#methode" && <Method meta={meta} />}

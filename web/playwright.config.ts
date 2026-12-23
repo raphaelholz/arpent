@@ -6,7 +6,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: ci,
   expect: { timeout: 10_000 },
-  workers: ci ? 2 : 4,
+  // Chaque navigateur charge la carte et 143 000 ventes : un seul à la fois sur un poste à 8 Go.
+  workers: ci ? 2 : 1,
+  retries: ci ? 1 : 0,
   use: {
     baseURL: "http://localhost:4173", locale: "fr-FR",
     // Sur ce poste, Edge est déjà installé ; sur GitHub, Chromium dessine la carte sans carte graphique.

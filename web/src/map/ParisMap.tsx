@@ -6,6 +6,7 @@ import type { Comparable } from "../lib/estimate";
 import { euros, monthName, number, ordinal } from "../lib/format";
 import type { Filters } from "../lib/market";
 import type { Quartiers, QuartierProps, Sales } from "../lib/types";
+import { Tip } from "./Tip";
 import { addBackdrop, addHatching, OWN_STYLE, PARIS, SALES_ZOOM, salesInView, type Spot } from "./layers";
 
 maplibre.setWorkerUrl(workerUrl);
@@ -18,9 +19,10 @@ interface Props {
   chosen: string | null;
   focus: { lon: number; lat: number } | null;
   comparables: Comparable[];
-  onPick: (lon: number, lat: number) => void;
+  /** Renvoie `false` si le point est refusé. */
+  onPick: (lon: number, lat: number) => boolean;
 }
-type Tip = { x: number; y: number; flip: boolean } & ({ zone: QuartierProps } | { spot: Spot });
+type Hover = { x: number; y: number } & ({ zone: QuartierProps } | { spot: Spot });
 
 const source = (map: maplibre.Map, id: string) => map.getSource(id) as maplibre.GeoJSONSource;
 const narrow = () => window.innerWidth <= 760;
@@ -29,7 +31,7 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibre.Map | null>(null);
   const [broken, setBroken] = useState(false);
-  const [tip, setTip] = useState<Tip | null>(null);
+  const [tip, setTip] = useState<Hover | null>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
   /** Sans bien placé, la vue Estimer montre encore les prix, pour aider à se repérer. */
@@ -76,7 +78,7 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
     if (!showPrices) return;
     const show = (e: maplibre.MapMouseEvent) => {
       const [hit] = map.queryRenderedFeatures(e.point, { layers: ["sales", "zones", "zones-empty"] });
-      const place = { x: e.point.x, y: e.point.y, flip: e.point.x > map.getContainer().clientWidth - 260 };
+      const place = { x: e.point.x, y: e.point.y };
       if (!hit) setTip(null);
       else if (hit.source === "sales") setTip({ ...place, spot: hit.properties as Spot });
       else setTip(map.getZoom() < SALES_ZOOM ? { ...place, zone: hit.properties as QuartierProps } : null);
@@ -115,7 +117,9 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
     const marker = new maplibre.Marker({ element: holder, draggable: mode === "estimate" }).setLngLat([lon, lat]).addTo(map);
     holder.setAttribute("aria-label", "Le bien à estimer");
     holder.setAttribute("role", "img");
-    marker.on("dragend", () => pick.current(marker.getLngLat().lng, marker.getLngLat().lat));
+    marker.on("dragend", () => {
+      if (!pick.current(marker.getLngLat().lng, marker.getLngLat().lat)) marker.setLngLat([lon, lat]);
+    });
     map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), mode === "estimate" ? 16.4 : 15.4), duration: 280 });
     return () => { marker.remove(); };
   }, [map, lon, lat, mode]);
@@ -125,7 +129,7 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
       <div id="map" ref={box} />
       {broken && <p className="broken">Votre navigateur ne peut pas afficher la carte. Le tableau des quartiers et la recherche d'adresse fonctionnent sans elle.</p>}
       {tip && (
-        <div className={`tip num${tip.flip ? " flip" : ""}`} style={{ left: tip.x, top: tip.y }}>
+        <Tip x={tip.x} y={tip.y}>
           {"zone" in tip ? (
             <>
               {tip.zone.name}, {ordinal(tip.zone.arr)}
@@ -140,7 +144,7 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
               {tip.spot.n > 1 && <><br />{tip.spot.n} ventes à cet endroit, voici la dernière</>}
             </>
           )}
-        </div>
+        </Tip>
       )}
     </>
   );

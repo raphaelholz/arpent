@@ -6,7 +6,7 @@ Les prix des appartements à Paris, sur une carte, et une estimation pour le vô
 
 ## Ce que fait le site
 
-- **Marché** : prix médian au m² des 80 quartiers, évolution depuis juillet 2021, filtres par période, surface et nombre de pièces. En zoomant, les ventes apparaissent une par une.
+- **Marché** : prix médian au m² des 80 quartiers, évolution sur cinq ans environ, filtres par période, surface et nombre de pièces. En zoomant, les ventes apparaissent une par une.
 - **Estimer un bien** : une adresse, une surface et un nombre de pièces donnent un prix, une fourchette, les raisons de ce prix et les ventes comparables.
 - **Méthode** : précision mesurée, limites, sources.
 
@@ -42,6 +42,15 @@ npm run dev
 ```
 
 Tests : `python -m pytest` dans `pipeline/`, `npm test` et `npm run e2e` dans `web/`. En local, les tests d'interface utilisent Microsoft Edge.
+
+## Mettre en ligne
+
+1. Créer un projet Cloudflare Pages nommé `arpent` (envoi direct, sans connexion au dépôt).
+2. Dans les réglages du dépôt GitHub, ajouter les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`.
+3. Lancer « Mise à jour des ventes » à la main en cochant « Première mise en ligne ».
+4. Ajouter la variable `SITE_URL`, par exemple `https://arpent.pages.dev`. Sans elle, les mises à jour suivantes s'arrêtent avec une erreur.
+
+Après un changement du code, relancer la même tâche en cochant « Republier ».
 
 ## Données
 

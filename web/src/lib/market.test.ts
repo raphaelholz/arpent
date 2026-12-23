@@ -45,6 +45,9 @@ test("la courbe donne un point par trimestre", () =>
     { month: 48, ppm2: 10_000 }, { month: 51, ppm2: null }, { month: 54, ppm2: null }, { month: 57, ppm2: null },
   ]));
 
+test("le premier mois connu suit les données, sans rester à juillet 2021", () =>
+  expect(load([{ month: 18 }, { month: 40 }]).first).toBe(18));
+
 test("les quartiers sont séparés", () => {
   const sales = load([...times(12, { lon: 2.3552, ppm2: 9000 }), ...times(3, { lon: 2.3652 })]);
   const map = byQuartier(sales, all);

@@ -20,7 +20,7 @@ export function Market({ quartiers, sales, filters, onFilters, chosen, onChoose,
   const stats = useMemo(() => {
     if (!sales) return null;
     const code = chosen ?? undefined;
-    return { ...marketStats(sales, filters, code), series: marketStats(sales, { ...filters, from: 0 }, code).series };
+    return { ...marketStats(sales, filters, code), series: marketStats(sales, { ...filters, from: sales.first }, code).series };
   }, [sales, filters, chosen]);
 
   return (
@@ -36,7 +36,7 @@ export function Market({ quartiers, sales, filters, onFilters, chosen, onChoose,
       </p>
       {placed && <p><a className="link" href="#estimer">Estimer un bien à cette adresse</a></p>}
 
-      <h2>Prix au m² depuis {monthName(0)}</h2>
+      <h2>Prix au m²{sales && ` depuis ${monthName(sales.first)}`}</h2>
       {stats ? <PriceChart series={stats.series} /> : <div className="chart waiting" />}
 
       <h2>Affiner</h2>

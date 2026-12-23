@@ -4,7 +4,6 @@ import json
 import shutil
 import sys
 import tempfile
-import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -41,17 +40,10 @@ def check_gates(new: dict, previous: dict | None) -> list[str]:
     return problems
 
 
-def previous_meta(url: str | None) -> dict | None:
-    """Ce qui est en ligne, ou `None` si le site n'existe pas encore. Toute autre panne arrête la mise à jour."""
-    if not url:
-        return None
-    try:
-        with urllib.request.urlopen(url, timeout=60) as response:
-            return json.load(response)
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        raise
+def previous_meta(url: str) -> dict:
+    """Ce qui est en ligne. Toute panne, même « introuvable », arrête la mise à jour : sans elle, pas de comparaison."""
+    with urllib.request.urlopen(url, timeout=60) as response:
+        return json.load(response)
 
 
 def is_new(release: DvfRelease, previous: dict | None) -> bool:
@@ -160,11 +152,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Prépare les données et le modèle d'Arpent.")
     parser.add_argument("--out", type=Path, default=Path("../web/public/data"))
     parser.add_argument("--work", type=Path, default=Path("../data"))
-    parser.add_argument("--previous-meta", help="adresse du meta.json actuellement en ligne")
+    parser.add_argument("--previous-meta", help="adresse du meta.json en ligne ; sans elle, aucune comparaison avec la version précédente")
     parser.add_argument("--raw", type=Path, help="fichier DVF de Paris déjà téléchargé")
     parser.add_argument("--check", type=Path, metavar="STATUT", help="dit seulement si une livraison est nouvelle, et l'écrit dans ce fichier")
     args = parser.parse_args()
-    previous, release = previous_meta(args.previous_meta), latest_dvf()
+    previous, release = previous_meta(args.previous_meta) if args.previous_meta else None, latest_dvf()
     if args.check:
         new = is_new(release, previous)
         args.check.parent.mkdir(parents=True, exist_ok=True)
