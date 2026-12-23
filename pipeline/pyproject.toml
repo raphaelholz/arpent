@@ -1,0 +1,15 @@
+[project]
+name = "arpent"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["pandas==3.1.2", "numpy==2.4.6", "scipy==1.17.1", "shapely==2.2.0", "pyproj==3.7.2", "lightgbm==4.7.0"]
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools]
+packages = ["arpent"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
