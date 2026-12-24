@@ -29,12 +29,13 @@ export function Method({ meta }: { meta: Meta }) {
       <p>Une erreur médiane de {percent(m.median_ape)} veut dire qu'une estimation sur deux s'écarte davantage du prix payé. Pour un appartement de 400 000 €, cela représente {number(Math.round((m.median_ape * 400_000) / 1000) * 1000)} €. Le modèle publié a ensuite été réentraîné avec toutes les ventes.</p>
 
       <h2>Limites</h2>
-      <p>Les données officielles ne disent rien de l'étage, de l'ascenseur, de l'état du logement, de la vue, du balcon ni des salles de bain. Un sixième étage refait à neuf et un rez-de-chaussée à rénover, dans le même immeuble et de même surface, reçoivent la même estimation.</p>
+      <p>Les données officielles ne disent rien de l'ascenseur, de l'état du logement, de la vue, du balcon ni des salles de bain. Un appartement refait à neuf et un autre à rénover, au même étage du même immeuble et de même surface, reçoivent la même estimation.</p>
+      <p>Les ventes officielles ne donnent pas non plus l'étage. Arpent le retrouve pour {percent(meta.floorShare)} d'entre elles, en rapprochant l'adresse, la surface et la date des diagnostics énergie. Ce rapprochement peut se tromper. L'effet de l'étage est donc appris sur une partie des ventes seulement.</p>
       <p>Les ventes sont publiées deux fois par an, avec plusieurs mois de décalage. Un changement récent du marché n'apparaît donc pas. L'estimation ne remplace pas l'avis d'un professionnel qui a visité le bien.</p>
 
       <h2>Calcul d'une estimation</h2>
-      <p>Le modèle, un ensemble d'arbres de décision (LightGBM), prédit un prix au m². Il regarde la position, le prix des 20 ventes les plus proches, le prix récent du quartier, la distance au métro, la surface, le nombre de pièces, l'année et le DPE de l'immeuble, et la date.</p>
-      <p>« Ce qui fait le prix » répartit l'écart avec un appartement parisien typique entre quatre groupes, par la méthode des valeurs de Shapley. Cette répartition décrit le raisonnement du modèle ; elle ne prouve pas une cause.</p>
+      <p>Le modèle, un ensemble d'arbres de décision (LightGBM), prédit un prix au m². Il regarde la position, le prix des 20 ventes les plus proches, le prix récent du quartier, la distance au métro, la surface, le nombre de pièces, l'étage s'il est connu, l'année et le DPE de l'immeuble, et la date.</p>
+      <p>« Ce qui fait le prix » répartit l'écart avec un appartement parisien typique entre cinq groupes, par la méthode des valeurs de Shapley. Si l'étage n'est pas renseigné, il ne compte pas. Cette répartition décrit le raisonnement du modèle ; elle ne prouve pas une cause.</p>
       <p>Tout est calculé dans votre navigateur.</p>
 
       <h2>Ventes retenues</h2>
@@ -44,6 +45,7 @@ export function Method({ meta }: { meta: Meta }) {
       <ul>
         <li><a href="https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees">Demandes de valeurs foncières géolocalisées</a>, Etalab et DGFiP : les ventes</li>
         <li><a href="https://bdnb.io">Base de données nationale des bâtiments</a>, CSTB : année de construction, DPE, hauteur</li>
+        <li><a href="https://data.ademe.fr/datasets/dpe03existant">Diagnostics de performance énergétique</a>, ADEME : l'étage</li>
         <li><a href="https://data.iledefrance-mobilites.fr">Île-de-France Mobilités</a> : les stations</li>
         <li><a href="https://opendata.paris.fr">Paris Data</a> : les 80 quartiers</li>
         <li><a href="https://geoservices.ign.fr">Géoplateforme, IGN</a> : la recherche d'adresse</li>
@@ -51,8 +53,8 @@ export function Method({ meta }: { meta: Meta }) {
       </ul>
 
       <h2>Vie privée</h2>
-      <p>Une vente apparaît avec sa rue sans numéro, son mois et une position arrondie à quelques dizaines de mètres. Il est interdit de s'en servir pour identifier les personnes concernées.</p>
-      <p>L'adresse que vous cherchez, ou le point que vous placez, est envoyé au service public d'adresses de l'IGN pour être localisé. Arpent ne l'enregistre pas. La surface et le prix que vous saisissez restent sur votre appareil.</p>
+      <p>Une vente apparaît avec sa rue sans numéro, son mois et une position arrondie à quelques dizaines de mètres. L'étage retrouvé n'est jamais publié. Il est interdit de s'en servir pour identifier les personnes concernées.</p>
+      <p>L'adresse que vous cherchez, ou le point que vous placez, est envoyé au service public d'adresses de l'IGN pour être localisé. Arpent ne l'enregistre pas. La surface, l'étage et le prix que vous saisissez restent sur votre appareil.</p>
 
       <h2>Crédits</h2>
       <p>Conçu et réalisé par Raphaël Holz.{REPOSITORY && <> <a href={REPOSITORY}>Le code est public</a>.</>}</p>

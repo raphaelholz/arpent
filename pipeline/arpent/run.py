@@ -16,11 +16,13 @@ from .buildings import add_building, reference_buildings
 from .clean import clean_sales, read_raw
 from .export import compact_model, quartier_stats, sales_columns
 from .features import GROUPS, build_features, price_index
+from .floors import MAX_FLOOR, add_floor, download_floors, read_floors
 from .geo import add_quartier, add_stations, quartiers, reference_stations
 from .sources import DvfRelease, download_paris, latest_dvf
 
 MAX_SALES_DROP = 0.20
 MAX_ERROR_RISE = 0.02
+MAX_FLOOR_DROP = 0.50
 
 
 class GateFailure(RuntimeError):
@@ -37,6 +39,8 @@ def check_gates(new: dict, previous: dict | None) -> list[str]:
             problems.append(f"{new['nSales']} ventes contre {previous['nSales']} auparavant.")
         if round(error - previous["metrics"]["median_ape"], 6) > MAX_ERROR_RISE:
             problems.append(f"L'erreur passe de {previous['metrics']['median_ape']:.1%} à {error:.1%}.")
+        if new["floorShare"] < previous.get("floorShare", 0) * (1 - MAX_FLOOR_DROP):
+            problems.append(f"L'étage n'est retrouvé que pour {new['floorShare']:.1%} des ventes, contre {previous['floorShare']:.1%}.")
     return problems
 
 
@@ -67,7 +71,7 @@ def publish(files: dict[str, object], out: Path, previous: dict | None) -> None:
         shutil.move(fresh, out)
 
 
-INPUTS = ["lon", "lat", "surface", "rooms", "year", "dpe", "height", "levels"]
+INPUTS = ["lon", "lat", "surface", "rooms", "year", "dpe", "height", "levels", "floor"]
 PARITY_CASES = 200
 MAX_NEIGHBOUR_DISTANCE = 800  # au-delà, le site refuse d'estimer
 
@@ -104,6 +108,7 @@ def _parity(sales, trio, margin, last_month) -> list[dict]:
     cases["surface"] = rng.uniform(9, 200, len(cases)).round(1)
     cases["rooms"] = np.clip(cases.surface // rng.integers(12, 40, len(cases)), 1, 12).astype(int)
     cases["month"] = last_month
+    cases["floor"] = np.where(rng.random(len(cases)) < 0.5, rng.integers(0, MAX_FLOOR + 1, len(cases)), np.nan)
     X = build_features(cases, sales)
     keep = X.index[X.near_dist <= MAX_NEIGHBOUR_DISTANCE][:PARITY_CASES]
     out = model.predict(trio, margin, X.loc[keep])
@@ -131,13 +136,17 @@ def build_site(clean: pd.DataFrame, buildings: pd.DataFrame, release: DvfRelease
     zones = json.loads(json.dumps(quartiers()))
     for feature in zones["features"]:
         feature["properties"] |= stats.get(feature["properties"]["code"], {"ppm2": None, "n": 0, "change1y": None})
+    # L'étage de référence reste inconnu : un champ laissé vide ne doit rien ajouter ni retirer au prix.
+    reference = X[sales.month > last_month - 12].median().fillna(0)
+    reference["floor"] = np.nan
     return {
         "meta.json": {
             "release": release.url, "lastSale": str(sales.date.max().date()), "lastMonth": last_month,
             "checkedAt": checked_at, "nSales": len(sales), "metrics": metrics, "margin": margin,
             "index": [None if np.isnan(v) else float(v) for v in price_index(sales)],
             "features": list(X), "groups": GROUPS,
-            "reference": {c: float(v) for c, v in X[sales.month > last_month - 12].median().fillna(0).items()},
+            "reference": {c: None if np.isnan(v) else float(v) for c, v in reference.items()},
+            "floorShare": round(float(sales.floor.notna().mean()), 4),
         },
         "quartiers.geojson": zones,
         "sales.json": sales_columns(sales),
@@ -154,6 +163,7 @@ def main() -> int:
     parser.add_argument("--work", type=Path, default=Path("../data"))
     parser.add_argument("--previous-meta", help="adresse du meta.json en ligne ; sans elle, aucune comparaison avec la version précédente")
     parser.add_argument("--raw", type=Path, help="fichier DVF de Paris déjà téléchargé")
+    parser.add_argument("--floors", type=Path, help="étages déjà téléchargés")
     parser.add_argument("--check", type=Path, metavar="STATUT", help="dit seulement si une livraison est nouvelle, et l'écrit dans ce fichier")
     args = parser.parse_args()
     previous, release = previous_meta(args.previous_meta) if args.previous_meta else None, latest_dvf()
@@ -165,8 +175,9 @@ def main() -> int:
         print(f"new={str(new).lower()}")
         return 0
     raw = args.raw or download_paris(release, args.work)
+    sales = add_floor(clean_sales(read_raw(raw)), read_floors(args.floors or download_floors(args.work)))
     details: list[pd.DataFrame] = []
-    files = build_site(clean_sales(read_raw(raw)), reference_buildings(), release, date.today().isoformat(), detail_to=details)
+    files = build_site(sales, reference_buildings(), release, date.today().isoformat(), detail_to=details)
     args.work.mkdir(parents=True, exist_ok=True)
     details[0].to_pickle(args.work / "test-detail.pkl")
     print(json.dumps(files["meta.json"]["metrics"], indent=2))

@@ -1,6 +1,6 @@
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 
-export type GroupName = "emplacement" | "taille" | "immeuble" | "periode";
+export type GroupName = "emplacement" | "taille" | "immeuble" | "etage" | "periode";
 
 export interface Metrics {
   median_ape: number; within10: number; within20: number; coverage: number;
@@ -9,8 +9,10 @@ export interface Metrics {
 
 export interface Meta {
   release: string; lastSale: string; lastMonth: number; checkedAt: string; nSales: number;
+  /** Part des ventes dont l'étage a été retrouvé. */
+  floorShare: number;
   metrics: Metrics; margin: number; index: (number | null)[];
-  features: string[]; groups: Record<GroupName, string[]>; reference: Record<string, number>;
+  features: string[]; groups: Record<GroupName, string[]>; reference: Record<string, number | null>;
 }
 
 export interface QuartierProps { code: string; name: string; arr: number; ppm2: number | null; n: number; change1y: number | null }

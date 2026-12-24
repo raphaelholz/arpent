@@ -11,7 +11,7 @@ HERE = (2.3600, 48.8550)
 
 def sales(n, month, ppm2=10000.0, lon=HERE[0], lat=HERE[1], quartier="7510401", **over):
     base = dict(month=month, ppm2=float(ppm2), lon=lon, lat=lat, quartier=quartier, arr=4, surface=40.0, rooms=2,
-                station_m=100.0, stations_500m=2, year=1900.0, dpe=4.0, height=18.0, levels=6.0)
+                station_m=100.0, stations_500m=2, year=1900.0, dpe=4.0, height=18.0, levels=6.0, floor=3.0)
     return pd.DataFrame([{**base, **over}] * n)
 
 
@@ -83,4 +83,4 @@ def test_surface_per_room_and_column_order():
 
 
 def test_groups():
-    assert list(GROUPS) == ["emplacement", "taille", "immeuble", "periode"]
+    assert list(GROUPS) == ["emplacement", "taille", "immeuble", "etage", "periode"]

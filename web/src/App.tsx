@@ -102,6 +102,7 @@ function Views({ core, sales, view, failed, onRetry }: { core: Core; sales: Sale
     setOutside(zone < 0);
     if (zone < 0) return false;
     setPlace({ lon, lat, label, zone });
+    changeForm({ floor: "" });
     setChosen(quartiers.features[zone].properties.code);
     if (label === null) addressAt(lon, lat).then(found => {
       if (found) setPlace(p => (p && p.lon === lon && p.lat === lat ? { ...p, label: found } : p));

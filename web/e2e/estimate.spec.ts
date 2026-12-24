@@ -64,3 +64,35 @@ test("tout se fait au clavier", async ({ page, isMobile }) => {
   await page.keyboard.type("2");
   await expect(page.getByTestId("estimate")).toBeVisible();
 });
+
+test("l'étage est facultatif et change le prix quand on le donne", async ({ page }) => {
+  await page.goto("/#estimer");
+  await chooseMartyrs(page);
+  await expect(page.getByLabel("Immeuble construit en")).not.toHaveValue("");
+  await page.getByLabel("Surface en m²").fill("42,5");
+  await page.getByLabel("Pièces").fill("2");
+  const price = page.getByTestId("estimate"), floor = page.getByLabel("Étage"), part = page.locator(".parts").getByText("Étage", { exact: true });
+  await expect(floor).toHaveValue("");
+  await expect(price).toBeVisible();
+  await expect(part).toHaveCount(0);
+  const blank = await price.textContent();
+
+  await floor.selectOption({ label: "Rez-de-chaussée" });
+  await expect(part).toBeVisible();
+  const ground = euros(await price.textContent());
+  await floor.selectOption({ label: "5e" });
+  await expect.poll(async () => euros(await price.textContent())).toBeGreaterThan(ground);
+  await floor.selectOption({ label: "Inconnu" });
+  await expect(price).toHaveText(blank!);
+});
+
+test("changer d'adresse efface l'étage du bien précédent", async ({ page }) => {
+  await page.goto("/#estimer");
+  await chooseMartyrs(page);
+  await page.getByLabel("Étage").selectOption({ label: "5e" });
+  await page.getByLabel("Surface en m²").fill("42,5");
+  await page.getByRole("button", { name: "Changer" }).click();
+  await chooseMartyrs(page);
+  await expect(page.getByLabel("Surface en m²")).toHaveValue("42,5");
+  await expect(page.getByLabel("Étage")).toHaveValue("");
+});

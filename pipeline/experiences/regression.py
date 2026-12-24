@@ -55,7 +55,8 @@ def score(log_estimate, actual):
 
 def main():
     sales = add_building(add_stations(add_quartier(clean_sales(read_raw("../data/dvf-paris.csv.gz")))), reference_buildings())
-    X = build_features(sales, sales)
+    # Comparaison à données égales : la régression ne connaît pas l'étage, les arbres non plus.
+    X = build_features(sales.assign(floor=np.nan), sales)
     parts = model.split(sales)
     position = pd.Series(np.arange(len(sales)), index=sales.index)
     y, months = np.log(sales.ppm2.to_numpy(float)), sales.month.to_numpy()

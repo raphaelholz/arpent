@@ -76,7 +76,7 @@ export function estimate(p: Property, ctx: Context): Estimate | EstimateError {
   const names = Object.keys(meta.groups) as GroupName[];
   const groupOf = meta.features.map(f => names.findIndex(g => meta.groups[g].includes(f)));
   const mixed = (chosen: number) =>
-    Math.exp(predictLog(model.mid, row.map((v, i) => (chosen & (1 << groupOf[i]) ? v : meta.reference[meta.features[i]]))));
+    Math.exp(predictLog(model.mid, row.map((v, i) => (chosen & (1 << groupOf[i]) ? v : meta.reference[meta.features[i]] ?? NaN))));
 
   const mid = predictLog(model.mid, row);
   const low = Math.min(predictLog(model.low, row) - meta.margin, mid);

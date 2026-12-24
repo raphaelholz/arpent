@@ -4,13 +4,16 @@ import re
 import numpy as np
 import pandas as pd
 
+from .floors import address
+
 MIN_SURFACE = 9
 MIN_PPM2, MAX_PPM2 = 3_000, 40_000
 LON_STEP, LAT_STEP = 0.0004, 0.0003
 FIRST_YEAR, FIRST_MONTH = 2021, 7
-COLUMNS = ["date", "month", "price", "surface", "rooms", "ppm2", "parcel_id", "street", "lon", "lat"]
+COLUMNS = ["date", "month", "price", "surface", "rooms", "ppm2", "parcel_id", "address", "street", "lon", "lat"]
 RAW_COLUMNS = [
-    "id_mutation", "date_mutation", "nature_mutation", "valeur_fonciere", "adresse_nom_voie", "id_parcelle",
+    "id_mutation", "date_mutation", "nature_mutation", "valeur_fonciere", "adresse_numero", "adresse_nom_voie",
+    "code_postal", "id_parcelle",
     "lot1_numero", "type_local", "surface_reelle_bati", "nombre_pieces_principales", "longitude", "latitude",
 ]
 
@@ -71,6 +74,8 @@ def clean_sales(raw: pd.DataFrame) -> pd.DataFrame:
         "price": price, "surface": surface,
         "rooms": flats.nombre_pieces_principales.fillna(0).clip(lower=1).astype(int),
         "ppm2": price / surface, "parcel_id": flats.id_parcelle,
+        # Sert seulement à retrouver l'étage ; jamais publiée.
+        "address": address(flats.code_postal, flats.adresse_numero, flats.adresse_nom_voie),
         "street": flats.adresse_nom_voie.map(names), "lon": lon, "lat": lat,
     }, columns=COLUMNS)
     return sales.sort_values(["date", "parcel_id", "price"], kind="stable").reset_index(drop=True)

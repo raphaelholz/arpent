@@ -7,7 +7,7 @@ from arpent.clean import clean_sales, round_position
 def row(**over):
     base = dict(
         id_mutation="m1", date_mutation="2024-03-15", nature_mutation="Vente", valeur_fonciere=400000.0,
-        adresse_numero="10", adresse_nom_voie="RUE DE RIVOLI", id_parcelle="75104000AB0001", lot1_numero="12",
+        adresse_numero="10", code_postal="75004", adresse_nom_voie="RUE DE RIVOLI", id_parcelle="75104000AB0001", lot1_numero="12",
         type_local="Appartement", surface_reelle_bati=40.0, nombre_pieces_principales=2.0,
         longitude=2.36041, latitude=48.8555,
     )

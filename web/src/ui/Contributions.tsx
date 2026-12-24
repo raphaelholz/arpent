@@ -2,11 +2,11 @@ import { Fragment } from "react";
 import { signed } from "../lib/format";
 import type { GroupName } from "../lib/types";
 
-const NAMES: Record<GroupName, string> = { emplacement: "Emplacement", taille: "Taille", immeuble: "Immeuble", periode: "Période" };
+const NAMES: Record<GroupName, string> = { emplacement: "Emplacement", taille: "Taille", immeuble: "Immeuble", etage: "Étage", periode: "Période" };
 
 /** Barres de part et d'autre d'un zéro commun, dont la position suit les valeurs. */
-export function Contributions({ values }: { values: Record<GroupName, number> }) {
-  const rows = Object.entries(values) as [GroupName, number][];
+export function Contributions({ values }: { values: Partial<Record<GroupName, number>> }) {
+  const rows = Object.entries(values).filter(([, v]) => v !== undefined) as [GroupName, number][];
   const below = Math.max(0, ...rows.map(([, v]) => -v)), above = Math.max(0, ...rows.map(([, v]) => v));
   const total = below + above || 1, zero = 2 + (below / total) * 96;
   return (

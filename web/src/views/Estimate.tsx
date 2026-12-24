@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadModel, type Core } from "../lib/data";
 import { askingGap, createContext, estimate, type Comparable } from "../lib/estimate";
+import { MAX_FLOOR } from "../lib/features";
 import { euros, monthName, ordinal, percent, thousands } from "../lib/format";
 import { parsePrice, parseRooms, parseSurface, validate } from "../lib/input";
 import type { Model, Sales, Station } from "../lib/types";
@@ -10,10 +11,11 @@ import { RangeBar } from "../ui/RangeBar";
 import type { Site } from "./useBuilding";
 
 export interface Place { lon: number; lat: number; label: string | null; zone: number }
-export interface Form { surface: string; rooms: string; year: string; dpe: string; asking: string }
-export const EMPTY_FORM: Form = { surface: "", rooms: "", year: "", dpe: "", asking: "" };
+export interface Form { surface: string; rooms: string; year: string; dpe: string; floor: string; asking: string }
+export const EMPTY_FORM: Form = { surface: "", rooms: "", year: "", dpe: "", floor: "", asking: "" };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F", "G"];
+const FLOORS = ["Rez-de-chaussée", ...Array.from({ length: MAX_FLOOR }, (_, i) => ordinal(i + 1) + (i + 1 === MAX_FLOOR ? " et plus" : ""))];
 const YEAR_MIN = 1200;
 
 interface FieldProps { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string; focus?: boolean; onBlur?: () => void; placeholder?: string; decimal?: boolean }
@@ -65,8 +67,9 @@ export function Estimate({ core: { meta, quartiers }, sales, place, site, outsid
     return estimate({
       lon, lat, surface: surface!, rooms: rooms!, year, dpe: form.dpe ? Number(form.dpe) : null,
       height: site.building?.height ?? null, levels: site.building?.levels ?? null,
+      floor: form.floor === "" ? null : Number(form.floor),
     }, context);
-  }, [context, lon, lat, valid, site, surface, rooms, year, form.dpe]);
+  }, [context, lon, lat, valid, site, surface, rooms, year, form.dpe, form.floor]);
   const found = result && !("error" in result) ? result : null;
 
   useEffect(() => { if (found) setAnswered(true); }, [found]);
@@ -116,6 +119,13 @@ export function Estimate({ core: { meta, quartiers }, sales, place, site, outsid
       <div className="row">
         <Field label="Surface en m²" decimal focus key={`${lon},${lat}`} {...field("surface")} />
         <Field label="Pièces" {...field("rooms")} />
+        <div className="field wide">
+          <label htmlFor="floor">Étage</label>
+          <select id="floor" value={form.floor} onChange={e => onForm({ floor: e.target.value })}>
+            <option value="">Inconnu</option>
+            {FLOORS.map((label, i) => <option key={label} value={i}>{label}</option>)}
+          </select>
+        </div>
         {hasBuilding && <Field label="Immeuble construit en" placeholder="Inconnu" {...field("year")} />}
         {hasBuilding && (
           <div className="field">
@@ -153,11 +163,11 @@ export function Estimate({ core: { meta, quartiers }, sales, place, site, outsid
 
           <h2>Ce qui fait le prix</h2>
           <p className="small soft">On part de {euros(found.reference)}/m², le prix d'un appartement parisien typique.</p>
-          <Contributions values={found.contributions} />
+          <Contributions values={form.floor === "" ? { ...found.contributions, etage: undefined } : found.contributions} />
 
           <h2>Vendus à côté</h2>
           <Comparables list={found.comparables} />
-          <p className="note">Estimation statistique indicative, pas une expertise. L'étage, l'ascenseur, l'état et la vue ne figurent pas dans les données officielles. <a href="#methode">Voir la méthode</a></p>
+          <p className="note">Estimation statistique indicative, pas une expertise. L'ascenseur, l'état et la vue ne figurent pas dans les données officielles. <a href="#methode">Voir la méthode</a></p>
         </div>
       )}
     </>

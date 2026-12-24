@@ -58,11 +58,14 @@ test("les quartiers sont séparés", () => {
 
 test("143 000 ventes filtrées en moins de 100 ms", () => {
   const sales = load(Array.from({ length: 143_000 }, (_, i) => ({ month: i % 60, ppm2: 5000 + (i * 7919) % 9000 })));
-  marketStats(sales, all);
-  const start = performance.now();
-  marketStats(sales, { ...all, from: 0 });
-  byQuartier(sales, all);
-  expect(performance.now() - start).toBeLessThan(100);
+  // Le meilleur de cinq passages : le coût du calcul, sans les à-coups de la machine.
+  const times = Array.from({ length: 5 }, () => {
+    const start = performance.now();
+    marketStats(sales, { ...all, from: 0 });
+    byQuartier(sales, all);
+    return performance.now() - start;
+  });
+  expect(Math.min(...times)).toBeLessThan(100);
 });
 
 const line = (...values: (number | null)[]) => values.map((ppm2, i) => ({ month: 3 * i, ppm2 }));

@@ -14,6 +14,7 @@ GROUPS = {
     "emplacement": ["lon", "lat", "arr", "quartier_ppm2", "near_ppm2", "near_dist", "station_m", "stations_500m"],
     "taille": ["surface", "rooms", "surface_per_room"],
     "immeuble": BUILDING_FEATURES,
+    "etage": ["floor"],
     "periode": ["month"],
 }
 WINDOW = 24

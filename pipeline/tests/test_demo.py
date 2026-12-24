@@ -4,7 +4,7 @@ from arpent.demo import invented_sales
 
 def test_invented_sales_look_like_clean_sales():
     sales = invented_sales(4000)
-    assert list(sales.columns) == COLUMNS and len(sales) == 4000
+    assert list(sales.columns) == [*COLUMNS, "floor"] and len(sales) == 4000
     assert sales.month.min() == 0 and sales.month.max() == 59
     assert sales.surface.min() >= MIN_SURFACE and sales.ppm2.between(MIN_PPM2, MAX_PPM2).all()
     lon, lat = round_position(sales.lon, sales.lat)

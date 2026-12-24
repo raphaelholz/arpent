@@ -6,10 +6,13 @@ import type { Meta, Quartiers, Sales, Station } from "./types";
 export const WINDOW = 24;
 const NEIGHBOURS = 20;
 const MIN_QUARTIER = 10;
+export const MAX_FLOOR = 11;
 
 export interface Property {
   lon: number; lat: number; surface: number; rooms: number;
   year?: number | null; dpe?: number | null; height?: number | null; levels?: number | null;
+  /** 0 pour le rez-de-chaussée, `MAX_FLOOR` pour tous les étages au-delà. */
+  floor?: number | null;
 }
 
 /** Prix des 20 ventes les plus proches, ramenés au mois visé. */
@@ -59,7 +62,7 @@ export function propertyFeatures(
     near_ppm2: near.price, near_dist: near.dist,
     station_m: Math.min(...distances), stations_500m: distances.filter(d => d <= 500).length,
     surface: p.surface, rooms: p.rooms, surface_per_room: p.surface / p.rooms,
-    year: p.year ?? NaN, dpe: p.dpe ?? NaN, height: p.height ?? NaN, levels: p.levels ?? NaN,
+    year: p.year ?? NaN, dpe: p.dpe ?? NaN, height: p.height ?? NaN, levels: p.levels ?? NaN, floor: p.floor ?? NaN,
     month: meta.lastMonth,
   };
 }

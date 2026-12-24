@@ -24,13 +24,16 @@ def invented_sales(n: int = 30_000, seed: int = 5) -> pd.DataFrame:
     month = rng.permutation(np.arange(n) % 60)
     far = np.hypot((lon - CENTRE[0]) * 73, (lat - CENTRE[1]) * 111.2)
     ppm2 = (14_500 * np.exp(-far * 0.09 - np.log(surface / 40) * 0.12 + rng.normal(0, 0.08, n))).clip(3_500, 35_000)
+    # Comme dans les vraies données, l'étage n'est connu que pour une partie des ventes.
+    floor = np.where(rng.random(n) < 0.3, rng.integers(0, 8, n), np.nan)
+    ppm2 = ppm2 * np.exp(np.nan_to_num(0.01 * (floor - 3)))
     first = pd.Timestamp("2021-07-01")
     days = [first + pd.DateOffset(months=int(m)) + pd.Timedelta(days=int(d)) for m, d in zip(month, rng.integers(0, 28, n))]
     return pd.DataFrame({
         "date": days, "month": month, "price": ppm2 * surface, "surface": surface,
         "rooms": np.maximum(1, surface // 22).clip(1, 9).astype(int), "ppm2": ppm2,
-        "parcel_id": places.parcel_ids.str.extract(r"(\w+)", expand=False), "street": "Rue inventée", "lon": lon, "lat": lat,
-    })[COLUMNS]
+        "parcel_id": places.parcel_ids.str.extract(r"(\w+)", expand=False), "address": "", "street": "Rue inventée", "lon": lon, "lat": lat, "floor": floor,
+    })[[*COLUMNS, "floor"]]
 
 
 def main() -> None:

@@ -12,8 +12,8 @@ from arpent.run import GateFailure, build_site, check_gates, is_new, previous_me
 from arpent.sources import DvfRelease
 
 
-def meta(n=1000, err=0.10, baseline=0.13):
-    return {"nSales": n, "metrics": {"median_ape": err, "baseline_median_ape": baseline}}
+def meta(n=1000, err=0.10, baseline=0.13, floors=0.18):
+    return {"nSales": n, "floorShare": floors, "metrics": {"median_ape": err, "baseline_median_ape": baseline}}
 
 
 def test_first_run_has_no_previous():
@@ -28,6 +28,13 @@ def test_gate_sales_drop_over_20_percent():
 def test_gate_error_rise_over_2_points():
     assert check_gates(meta(err=0.1201), meta(err=0.10))
     assert check_gates(meta(err=0.12), meta(err=0.10)) == []
+
+
+def test_gate_floors_no_longer_found():
+    assert check_gates(meta(floors=0.08), meta())
+    assert check_gates(meta(floors=0.10), meta()) == []
+    before = {k: v for k, v in meta().items() if k != "floorShare"}
+    assert check_gates(meta(), before) == []
 
 
 @pytest.mark.parametrize("err", [0.13, 0.14])
@@ -94,7 +101,8 @@ def site():
     raw = pd.DataFrame({
         "date": pd.Timestamp("2021-07-01") + pd.to_timedelta(month * 30, unit="D"), "month": month, "price": ppm2 * surface,
         "surface": surface, "rooms": np.maximum(1, surface // 25).astype(int), "ppm2": ppm2, "parcel_id": "P1",
-        "street": "Rue de Rivoli", "lon": lon, "lat": lat,
+        "street": "Rue de Rivoli", "lon": lon, "lat": lat, "address": "75004|10|rivoli",
+        "floor": np.where(rng.random(n) < 0.5, 2.0, np.nan),
     })
     buildings = pd.DataFrame({
         "building_id": ["b1"], "parcel_ids": ["P1"], "lon": [2.36041], "lat": [48.8555], "year": [1900.0], "dpe": [np.nan],
@@ -116,6 +124,12 @@ def test_meta(site):
     assert set(meta["reference"]) == set(meta["features"])
     assert (meta["metrics"]["test_from"], meta["metrics"]["test_to"]) == ("2026-01", "2026-06")
     assert meta["index"][0] is None
+    assert meta["reference"]["floor"] is None and meta["floorShare"] == pytest.approx(0.5, abs=0.03)
+
+
+def test_neither_floor_nor_address_is_published(site):
+    assert set(site["sales.json"]) == {"lon", "lat", "month", "surface", "rooms", "price", "street", "streets"}
+    assert "rivoli|" not in json.dumps(site) and "|10|" not in json.dumps(site)
 
 
 def test_parity_cases_are_estimated_at_last_month(site):
