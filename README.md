@@ -1,5 +1,7 @@
 # Arpent
 
+**Le site : [arpent-499.pages.dev](https://arpent-499.pages.dev)**
+
 Les prix des appartements à Paris, sur une carte, et une estimation pour le vôtre. Le site s'appuie sur les ventes officielles publiées par l'État et se met à jour à chaque nouvelle livraison.
 
 ![La carte des 80 quartiers de Paris, colorés selon le prix médian au m²](docs/capture-marche.png)
@@ -47,7 +49,7 @@ Tests : `python -m pytest` dans `pipeline/`, `npm test` et `npm run e2e` dans `w
 
 1. Dans les réglages du dépôt GitHub, ajouter les secrets `CLOUDFLARE_API_TOKEN` (droit « Cloudflare Pages : Edit ») et `CLOUDFLARE_ACCOUNT_ID`.
 2. Lancer « Mise à jour des ventes » à la main en cochant « Première mise en ligne ». Le projet Cloudflare Pages `arpent` est créé au passage.
-3. Ajouter la variable `SITE_URL`, par exemple `https://arpent.pages.dev`. Sans elle, les mises à jour suivantes s'arrêtent avec une erreur.
+3. Ajouter la variable `SITE_URL`, par exemple `https://arpent-499.pages.dev`. Sans elle, les mises à jour suivantes s'arrêtent avec une erreur.
 
 Après un changement du code, relancer la même tâche en cochant « Republier ».
 

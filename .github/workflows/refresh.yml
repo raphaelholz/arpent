@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      # Par exemple https://arpent.pages.dev, sans barre finale.
+      # Par exemple https://arpent-499.pages.dev, sans barre finale.
       SITE_URL: ${{ vars.SITE_URL }}
       FIRST: ${{ inputs.first_publication }}
       PROJECT: arpent
