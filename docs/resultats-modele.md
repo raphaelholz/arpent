@@ -61,3 +61,20 @@ Mêmes ventes de test. La forme de la régression a été choisie sur le second 
 | Moyenne de la régression et du modèle | 11,7 % | 44,1 % | 72,4 % |
 
 Le site garde les arbres. Pour refaire la mesure, depuis `pipeline/` : `python -m experiences.regression`.
+
+## Essai de l'étage
+
+L'étage n'est pas dans les ventes officielles. Il a été lu dans le texte de 573 211 diagnostics énergie d'appartements (ADEME), reliés aux ventes par l'adresse, la surface et la date. Le lien est probable, pas certain : une vente n'est gardée que si toutes les fiches correspondantes donnent le même étage, soit 17,7 % des ventes.
+
+Mesure sur les ventes de janvier à juin 2026 dont l'étage est connu (3 121), moyenne de trois entraînements :
+
+| Modèle | Erreur médiane | À moins de 10 % |
+|---|---|---|
+| Sans étage | 10,9 % | 47,0 % |
+| Avec étage | 10,2 % | 49,1 % |
+| Avec étage, champ laissé vide | 10,8 % | 47,1 % |
+| Étage tiré au hasard (contrôle) | 10,8 % | 46,0 % |
+
+Gain : 0,64 point, intervalle à 95 % de 0,36 à 0,88. Au rez-de-chaussée, l'erreur passe de 13,5 % à 11,7 %. Sur le second semestre 2025, le gain était de 0,39 point.
+
+Ces ventes sont plus faciles à estimer que la moyenne : l'erreur de 10,2 % ne vaut pas pour toutes. Le site n'utilise pas encore l'étage. Pour refaire la mesure, depuis `pipeline/` : `python -m experiences.etage`.
