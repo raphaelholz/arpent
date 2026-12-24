@@ -45,10 +45,9 @@ Tests : `python -m pytest` dans `pipeline/`, `npm test` et `npm run e2e` dans `w
 
 ## Mettre en ligne
 
-1. Créer un projet Cloudflare Pages nommé `arpent` (envoi direct, sans connexion au dépôt).
-2. Dans les réglages du dépôt GitHub, ajouter les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`.
-3. Lancer « Mise à jour des ventes » à la main en cochant « Première mise en ligne ».
-4. Ajouter la variable `SITE_URL`, par exemple `https://arpent.pages.dev`. Sans elle, les mises à jour suivantes s'arrêtent avec une erreur.
+1. Dans les réglages du dépôt GitHub, ajouter les secrets `CLOUDFLARE_API_TOKEN` (droit « Cloudflare Pages : Edit ») et `CLOUDFLARE_ACCOUNT_ID`.
+2. Lancer « Mise à jour des ventes » à la main en cochant « Première mise en ligne ». Le projet Cloudflare Pages `arpent` est créé au passage.
+3. Ajouter la variable `SITE_URL`, par exemple `https://arpent.pages.dev`. Sans elle, les mises à jour suivantes s'arrêtent avec une erreur.
 
 Après un changement du code, relancer la même tâche en cochant « Republier ».
 
