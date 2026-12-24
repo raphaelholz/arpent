@@ -77,6 +77,7 @@ function Failure({ onRetry }: { onRetry: () => void }) {
 function Views({ core, sales, view, failed, onRetry }: { core: Core; sales: Sales | null; view: View; failed: boolean; onRetry: () => void }) {
   const { meta, quartiers } = core;
   const [filters, setFilters] = useState<Filters>({ from: Math.max(0, meta.lastMonth - 11), to: meta.lastMonth, surface: ANY_SURFACE, rooms: [] });
+  const [points, setPoints] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [outside, setOutside] = useState(false);
@@ -129,10 +130,10 @@ function Views({ core, sales, view, failed, onRetry }: { core: Core; sales: Sale
         {view === "#methode" && <Method meta={meta} />}
       </main>
       <section className="stage" aria-label="Carte des prix" hidden={view === "#methode"}>
-        <ParisMap mode={view === "#estimer" ? "estimate" : "market"} quartiers={shown} sales={sales} filters={filters}
+        <ParisMap mode={view === "#estimer" ? "estimate" : "market"} quartiers={shown} sales={sales} filters={filters} points={points}
           chosen={chosen} focus={place} comparables={comparables} onPick={pick} />
         <AddressSearch onChoose={a => locate(a.lon, a.lat, a.label)} />
-        {priced && <Legend period={`sur ${period}`} hatched={shown.features.some(f => f.properties.ppm2 === null)} />}
+        {priced && <Legend period={`sur ${period}`} hatched={shown.features.some(f => f.properties.ppm2 === null)} points={points} onPoints={setPoints} />}
       </section>
     </>
   );

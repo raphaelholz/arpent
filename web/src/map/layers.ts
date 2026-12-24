@@ -14,9 +14,20 @@ const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 const color = ["step", ["get", "ppm2"], RAMP[0], ...BREAKS.flatMap((b, i) => [b, RAMP[i + 1]])] as unknown as string;
 const known = ["!=", ["get", "ppm2"], null] as unknown as boolean;
 
+const ZONES_OPACITY = ["interpolate", ["linear"], ["zoom"], SALES_ZOOM - 0.5, 0.86, SALES_ZOOM + 0.5, 0.12] as unknown as number;
+
+/** Ventes en points à toutes les échelles, ou quartiers colorés qui laissent place aux points de près. */
+export function showPoints(map: Map, points: boolean) {
+  map.setLayerZoomRange("sales", points ? 0 : SALES_ZOOM, 24);
+  map.setPaintProperty("zones", "fill-opacity", points ? 0 : ZONES_OPACITY);
+  map.setPaintProperty("zones-empty", "fill-opacity", points ? 0 : 1);
+  map.setPaintProperty("edges", "line-color", points ? "#9fb0a7" : "#fff");
+}
+
 /** Style autonome : les quartiers s'affichent même si le fond de carte ne répond pas. */
 export const OWN_STYLE: StyleSpecification = {
   version: 8,
+  transition: { duration: 0, delay: 0 },
   sources: {
     zones: { type: "geojson", data: EMPTY }, sales: { type: "geojson", data: EMPTY }, comparables: { type: "geojson", data: EMPTY },
   },
@@ -24,15 +35,17 @@ export const OWN_STYLE: StyleSpecification = {
     { id: "paper", type: "background", paint: { "background-color": "#eef2f0" } },
     {
       id: "zones", type: "fill", source: "zones", filter: known,
-      paint: { "fill-color": color, "fill-opacity": ["interpolate", ["linear"], ["zoom"], SALES_ZOOM - 0.5, 0.86, SALES_ZOOM + 0.5, 0.12] },
+      paint: { "fill-color": color, "fill-opacity": ZONES_OPACITY },
     },
     { id: "edges", type: "line", source: "zones", paint: { "line-color": "#fff", "line-width": 1.4 } },
     { id: "chosen", type: "line", source: "zones", filter: ["==", ["get", "code"], ""], paint: { "line-color": "#12231c", "line-width": 3 } },
     {
       id: "sales", type: "circle", source: "sales", minzoom: SALES_ZOOM,
       paint: {
-        "circle-color": color, "circle-stroke-color": "#12231c", "circle-stroke-width": 1.2,
-        "circle-radius": ["interpolate", ["linear"], ["sqrt", ["get", "n"]], 1, 5, 6, 13],
+        "circle-color": color, "circle-stroke-color": "#12231c",
+        // De loin, 30 000 contours noirs cacheraient les couleurs.
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 0.15, SALES_ZOOM, 1.2],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 1.7, 13, 3, SALES_ZOOM, ["interpolate", ["linear"], ["sqrt", ["get", "n"]], 1, 5, 6, 13]],
       },
     },
     {
@@ -79,7 +92,7 @@ export async function addBackdrop(map: Map, signal: AbortSignal) {
 export interface Spot { n: number; ppm2: number; street: string; price: number; surface: number; month: number }
 
 /** Ventes de la zone visible, regroupées par position publiée ; on garde la plus récente pour l'infobulle. */
-export function salesInView(sales: Sales, filters: Filters, [[west, south], [east, north]]: number[][]): FeatureCollection<Point, Spot> {
+export function salesInView(sales: Sales, filters: Filters, [[west, south], [east, north]]: number[][] = PARIS): FeatureCollection<Point, Spot> {
   const x0 = cellX(west), x1 = cellX(east), y0 = cellY(south), y1 = cellY(north);
   const spots = new globalThis.Map<number, { last: number; ppm2: number[] }>();
   for (let i = 0; i < sales.size; i++) {

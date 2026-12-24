@@ -7,7 +7,7 @@ import { euros, monthName, number, ordinal } from "../lib/format";
 import type { Filters } from "../lib/market";
 import type { Quartiers, QuartierProps, Sales } from "../lib/types";
 import { Tip } from "./Tip";
-import { addBackdrop, addHatching, OWN_STYLE, PARIS, SALES_ZOOM, salesInView, type Spot } from "./layers";
+import { addBackdrop, addHatching, OWN_STYLE, PARIS, SALES_ZOOM, salesInView, showPoints, type Spot } from "./layers";
 
 maplibre.setWorkerUrl(workerUrl);
 
@@ -16,6 +16,8 @@ interface Props {
   quartiers: Quartiers;
   sales: Sales | null;
   filters: Filters;
+  /** Toutes les ventes en points, même de loin. */
+  points: boolean;
   chosen: string | null;
   focus: { lon: number; lat: number } | null;
   comparables: Comparable[];
@@ -27,7 +29,7 @@ type Hover = { x: number; y: number } & ({ zone: QuartierProps } | { spot: Spot 
 const source = (map: maplibre.Map, id: string) => map.getSource(id) as maplibre.GeoJSONSource;
 const narrow = () => window.innerWidth <= 760;
 
-export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, comparables, onPick }: Props) {
+export function ParisMap({ mode, quartiers, sales, filters, points, chosen, focus, comparables, onPick }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibre.Map | null>(null);
   const [broken, setBroken] = useState(false);
@@ -42,7 +44,7 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
     try {
       created = new maplibre.Map({
         container: box.current!, style: OWN_STYLE, bounds: PARIS, minZoom: 9.5, maxZoom: 18, attributionControl: false,
-        fitBoundsOptions: { padding: narrow() ? { top: 66, bottom: 92, left: 8, right: 8 } : 24 },
+        fitBoundsOptions: { padding: narrow() ? { top: 66, bottom: 118, left: 8, right: 8 } : 24 },
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
         locale: { "Map.Title": "Carte de Paris", "AttributionControl.ToggleAttribution": "Afficher les sources de la carte", "NavigationControl.ZoomIn": "Zoomer", "NavigationControl.ZoomOut": "Dézoomer" },
       });
@@ -71,13 +73,17 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
   useEffect(() => { if (map) source(map, "zones").setData(quartiers); }, [map, quartiers]);
   useEffect(() => { map?.setFilter("chosen", ["==", ["get", "code"], (mode === "market" && chosen) || ""]); }, [map, chosen, mode]);
 
+  useEffect(() => { if (map) showPoints(map, points); }, [map, points]);
+
   useEffect(() => {
     if (!map) return;
     for (const id of ["zones", "zones-empty", "edges", "sales"]) map.setLayoutProperty(id, "visibility", showPrices ? "visible" : "none");
     setTip(null);
     if (!showPrices) return;
     const show = (e: maplibre.MapMouseEvent) => {
-      const [hit] = map.queryRenderedFeatures(e.point, { layers: ["sales", "zones", "zones-empty"] });
+      // De loin, un point mesure trois pixels : on accepte de viser à côté.
+      const { x, y } = e.point, reach = points ? 4 : 0;
+      const [hit] = map.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers: points ? ["sales"] : ["sales", "zones", "zones-empty"] });
       const place = { x: e.point.x, y: e.point.y };
       if (!hit) setTip(null);
       else if (hit.source === "sales") setTip({ ...place, spot: hit.properties as Spot });
@@ -86,10 +92,14 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
     const hide = () => setTip(null);
     const listening = [map.on("mousemove", show), map.on("mouseout", hide), map.on("movestart", hide)];
     return () => listening.forEach(l => l.unsubscribe());
-  }, [map, showPrices]);
+  }, [map, showPrices, points]);
 
   useEffect(() => {
     if (!map || !sales || !showPrices) return;
+    if (points) {
+      source(map, "sales").setData(salesInView(sales, filters));
+      return;
+    }
     const draw = () => {
       const visible = map.getZoom() >= SALES_ZOOM;
       source(map, "sales").setData(visible ? salesInView(sales, filters, map.getBounds().toArray()) : { type: "FeatureCollection", features: [] });
@@ -97,7 +107,7 @@ export function ParisMap({ mode, quartiers, sales, filters, chosen, focus, compa
     draw();
     map.on("moveend", draw);
     return () => { map.off("moveend", draw); };
-  }, [map, sales, filters, showPrices]);
+  }, [map, sales, filters, showPrices, points]);
 
   useEffect(() => {
     if (!map) return;
