@@ -97,3 +97,12 @@ export function byQuartier(sales: Sales, filters: Filters): Map<string, Summary>
     n: z.period.size, ppm2: z.period.median(), change1y: change(z.now.median(), z.before.median()),
   }]));
 }
+
+/** Évolution de chaque courbe depuis le premier trimestre où toutes ont un prix, pour les comparer à égalité. */
+export function sinceStart(main: Point[], other: Point[] | null = null) {
+  const base = main.findIndex((p, i) => p.ppm2 !== null && (!other || other[i].ppm2 !== null));
+  if (base < 0) return null;
+  const relative = (points: Point[]) =>
+    points.map((p, i) => ({ month: p.month, ppm2: i < base ? null : change(p.ppm2, points[base].ppm2) }));
+  return { from: main[base].month, main: relative(main), other: other && relative(other) };
+}

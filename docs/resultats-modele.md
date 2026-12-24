@@ -47,3 +47,17 @@ L'avance sur la référence est réelle mais modeste. L'étage, l'état, l'ascen
 | 18 | 1440 | 12,5 % | 14,9 % |
 | 19 | 755 | 11,5 % | 12,7 % |
 | 20 | 941 | 10,9 % | 11,4 % |
+
+## Comparaison avec une régression
+
+Mêmes ventes de test. La forme de la régression a été choisie sur le second semestre 2025 : régression médiane du logarithme du prix au m², avec surface, pièces, immeuble, arrondissement, métro et prix des ventes voisines.
+
+| Méthode | Erreur médiane | À moins de 10 % | À moins de 20 % |
+|---|---|---|---|
+| Prix médian du quartier | 12,7 % | 40,9 % | 69,4 % |
+| Régression simple, sans les ventes voisines | 12,5 % | 41,8 % | 69,7 % |
+| Régression avec les ventes voisines | 11,9 % | 43,6 % | 71,5 % |
+| Modèle du site (arbres de décision) | 11,7 % | 44,3 % | 72,8 % |
+| Moyenne de la régression et du modèle | 11,7 % | 44,1 % | 72,4 % |
+
+Le site garde les arbres. Pour refaire la mesure, depuis `pipeline/` : `python -m experiences.regression`.

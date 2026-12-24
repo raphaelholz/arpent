@@ -42,11 +42,17 @@ h3 { font-size: 15px; font-weight: 550; margin-bottom: 7px; }
 
 .chart .reading { min-height: 21px; margin: -4px 0 4px; }
 .chart svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.chart-choice { display: grid; gap: 12px; margin-bottom: 18px; }
+.chart .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 10px; }
+.chart .key span { display: inline-flex; align-items: center; gap: 8px; }
+.chart .key i { width: 18px; height: 3px; background: var(--green); }
+.chart .key i.other { background: var(--edge); }
 .chart.waiting { aspect-ratio: 344 / 164; }
 .chart text { font-size: 13px; fill: var(--soft); }
 .chart .grid { stroke: var(--line); }
 .chart .cross { stroke: var(--edge); }
 .chart path { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart path.other { stroke: var(--edge); stroke-width: 2; }
 .chart circle { fill: var(--green); stroke: #fff; stroke-width: 2; }
 
 .filters { display: grid; gap: 18px; }

@@ -6,7 +6,7 @@ Les prix des appartements à Paris, sur une carte, et une estimation pour le vô
 
 ## Ce que fait le site
 
-- **Marché** : prix médian au m² des 80 quartiers, évolution sur cinq ans environ, filtres par période, surface et nombre de pièces. La carte montre au choix les quartiers ou toutes les ventes en points.
+- **Marché** : prix médian au m² des 80 quartiers, évolution sur cinq ans environ, par quartier et comparée à Paris, filtres par période, surface et nombre de pièces. La carte montre au choix les quartiers ou toutes les ventes en points.
 - **Estimer un bien** : une adresse, une surface et un nombre de pièces donnent un prix, une fourchette, les raisons de ce prix et les ventes comparables.
 - **Méthode** : précision mesurée, limites, sources.
 

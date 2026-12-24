@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { QUARTIERS, salesFile, times, type FakeSale } from "./fixtures";
-import { byQuartier, marketStats, prepareSales, type Filters } from "./market";
+import { byQuartier, marketStats, prepareSales, type Filters, sinceStart } from "./market";
 
 const load = (rows: FakeSale[]) => prepareSales(salesFile(rows), QUARTIERS);
 const all: Filters = { from: 48, to: 59, surface: [9, 300], rooms: [] };
@@ -64,3 +64,17 @@ test("143 000 ventes filtrées en moins de 100 ms", () => {
   byQuartier(sales, all);
   expect(performance.now() - start).toBeLessThan(100);
 });
+
+const line = (...values: (number | null)[]) => values.map((ppm2, i) => ({ month: 3 * i, ppm2 }));
+test("évolution depuis le premier trimestre connu", () => {
+  const { from, main, other } = sinceStart(line(10_000, 9_000, null, 11_000))!;
+  expect([from, other]).toEqual([0, null]);
+  expect(main.map(p => p.ppm2 && Number(p.ppm2.toFixed(6)))).toEqual([0, -0.1, null, 0.1]);
+});
+test("les deux courbes partent du même trimestre, même si le quartier commence plus tard", () => {
+  const { from, main, other } = sinceStart(line(null, 8_000, 10_000), line(20_000, 10_000, 11_000))!;
+  expect(from).toBe(3);
+  expect(main.map(p => p.ppm2)).toEqual([null, 0, 0.25]);
+  expect(other!.map(p => p.ppm2 && Math.round(p.ppm2 * 100) / 100)).toEqual([null, 0, 0.1]);
+});
+test("aucun trimestre connu : pas d'évolution", () => expect(sinceStart(line(null, null))).toBeNull());

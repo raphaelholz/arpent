@@ -59,7 +59,7 @@ test("fond de carte coupé : les quartiers restent colorés", async ({ page }) =
 test("service d'adresses en panne : on invite à cliquer sur la carte", async ({ page }) => {
   await page.route(/geocodage/, r => r.fulfill({ status: 503 }));
   await page.goto("/");
-  await page.getByRole("combobox").fill("rue de rivoli");
+  await page.getByRole("combobox", { name: "Chercher une adresse à Paris" }).fill("rue de rivoli");
   await expect(page.getByText("La recherche d'adresse ne répond pas. Cliquez directement sur la carte.")).toBeVisible();
 });
 
